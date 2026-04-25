@@ -22,6 +22,7 @@ export default function App() {
     submitAnswer,
     revealAnswer,
     nextQuestion,
+    revealAndAdvance,
     simulateFakeAnswer,
     simulateMultipleFakeAnswers,
     resetGame,
@@ -88,6 +89,7 @@ export default function App() {
         floatingAnswers={floatingAnswers}
         onReveal={revealAnswer}
         onNext={nextQuestion}
+        onSkipToNext={revealAndAdvance}
         onSimulateFake={simulateFakeAnswer}
         onSimulateMultiple={simulateMultipleFakeAnswers}
         onSubmitAnswer={(playerName, answer) =>

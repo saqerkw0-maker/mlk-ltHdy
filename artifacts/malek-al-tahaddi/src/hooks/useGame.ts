@@ -31,6 +31,16 @@ export function useGame() {
   const [floatingAnswers, setFloatingAnswers] = useState<{ id: string; name: string; answer: string }[]>([]);
   const fakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Keep a ref always in sync with answers for use inside stable callbacks
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+
+  const activeQuestionsRef = useRef(activeQuestions);
+  activeQuestionsRef.current = activeQuestions;
+
+  const currentIndexRef = useRef(currentQuestionIndex);
+  currentIndexRef.current = currentQuestionIndex;
+
   const startGame = useCallback(() => {
     const shuffled = [...questions].sort(() => Math.random() - 0.5);
     const selected = shuffled.slice(0, Math.min(settings.totalQuestions, shuffled.length));
@@ -74,46 +84,52 @@ export function useGame() {
     }, 1500);
   }, []);
 
-  const revealAnswer = useCallback(() => {
-    const currentQ = activeQuestions[currentQuestionIndex];
-    if (!currentQ) return;
-
-    setShowingResult(true);
-
+  // Calculate scores for a given question + answers snapshot, returns updated players map
+  function calcScores(
+    currentQ: Question,
+    answersSnap: Map<string, { answer: string; answeredAt: number }>,
+    prevPlayers: Map<string, Player>
+  ) {
+    const next = new Map(prevPlayers);
     const correctAnswer = currentQ.correct;
-    const now = Date.now();
+    let fastestTime = Infinity;
 
-    setPlayers(prev => {
-      const next = new Map(prev);
-      let fastestTime = Infinity;
-
-      answers.forEach((val, pid) => {
-        if (val.answer === correctAnswer) {
-          fastestTime = Math.min(fastestTime, val.answeredAt);
-        }
-      });
-
-      answers.forEach((val, pid) => {
-        const player = next.get(pid);
-        if (!player) return;
-        const isCorrect = val.answer === correctAnswer;
-        const isFastest = isCorrect && val.answeredAt === fastestTime;
-        next.set(pid, {
-          ...player,
-          score: isCorrect ? player.score + 1 : player.score,
-          isCorrect,
-          isFastest,
-          streak: isCorrect ? (player.streak || 0) + 1 : 0
-        });
-      });
-
-      return next;
+    answersSnap.forEach((val) => {
+      if (val.answer === correctAnswer) {
+        fastestTime = Math.min(fastestTime, val.answeredAt);
+      }
     });
-  }, [activeQuestions, currentQuestionIndex, answers]);
 
+    answersSnap.forEach((val, pid) => {
+      const player = next.get(pid);
+      if (!player) return;
+      const isCorrect = val.answer === correctAnswer;
+      const isFastest = isCorrect && val.answeredAt === fastestTime;
+      next.set(pid, {
+        ...player,
+        score: isCorrect ? player.score + 1 : player.score,
+        isCorrect,
+        isFastest,
+        streak: isCorrect ? (player.streak || 0) + 1 : 0,
+      });
+    });
+
+    return next;
+  }
+
+  // Reveal answer and show result panel (used when time runs out or host presses reveal)
+  const revealAnswer = useCallback(() => {
+    const currentQ = activeQuestionsRef.current[currentIndexRef.current];
+    if (!currentQ) return;
+    setShowingResult(true);
+    const snap = new Map(answersRef.current);
+    setPlayers(prev => calcScores(currentQ, snap, prev));
+  }, []);
+
+  // Advance to next question (or final screen) — called after revealAnswer
   const nextQuestion = useCallback(() => {
-    const nextIndex = currentQuestionIndex + 1;
-    if (nextIndex >= activeQuestions.length) {
+    const nextIndex = currentIndexRef.current + 1;
+    if (nextIndex >= activeQuestionsRef.current.length) {
       setScreen('final');
       return;
     }
@@ -121,7 +137,29 @@ export function useGame() {
     setAnswers(new Map());
     setShowingResult(false);
     setQuestionStartTime(Date.now());
-  }, [currentQuestionIndex, activeQuestions.length]);
+  }, []);
+
+  // Skip reveal UI: calculate scores silently then jump straight to next question / final screen
+  // Called when host confirms their answer and wants to move on without seeing the reveal panel
+  const revealAndAdvance = useCallback(() => {
+    const currentQ = activeQuestionsRef.current[currentIndexRef.current];
+    if (!currentQ) return;
+
+    // Calculate scores using latest answers snapshot
+    const snap = new Map(answersRef.current);
+    setPlayers(prev => calcScores(currentQ, snap, prev));
+
+    // Advance without ever setting showingResult = true
+    const nextIndex = currentIndexRef.current + 1;
+    if (nextIndex >= activeQuestionsRef.current.length) {
+      setScreen('final');
+      return;
+    }
+    setCurrentQuestionIndex(nextIndex);
+    setAnswers(new Map());
+    setShowingResult(false);
+    setQuestionStartTime(Date.now());
+  }, []);
 
   const simulateFakeAnswer = useCallback(() => {
     const randomName = FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)] + '_' + Math.floor(Math.random() * 99);
@@ -181,6 +219,7 @@ export function useGame() {
     submitAnswer,
     revealAnswer,
     nextQuestion,
+    revealAndAdvance,
     simulateFakeAnswer,
     simulateMultipleFakeAnswers,
     resetGame,
