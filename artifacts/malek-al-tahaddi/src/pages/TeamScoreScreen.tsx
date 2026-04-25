@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ArrowLeft, Trophy, Zap, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 
@@ -10,6 +11,16 @@ interface Props {
   onNext: () => void;
 }
 
+// ── Pre-computed confetti particles for 1st place ──
+const STARS = [
+  { left: '8%',  delay: '0s',    size: 14, emoji: '✨' },
+  { left: '22%', delay: '0.4s',  size: 12, emoji: '⭐' },
+  { left: '38%', delay: '0.8s',  size: 16, emoji: '✨' },
+  { left: '55%', delay: '0.2s',  size: 13, emoji: '🌟' },
+  { left: '70%', delay: '0.6s',  size: 11, emoji: '✨' },
+  { left: '85%', delay: '1.0s',  size: 14, emoji: '⭐' },
+];
+
 // ── Rank styling for top 3 ──
 const RANK_CONFIG = [
   { badgeBg: 'bg-yellow-400',  badgeText: 'text-black',    rowBg: 'bg-yellow-400/18', border: 'border-yellow-400/60', nameText: 'text-yellow-100', scoreText: 'text-yellow-300', icon: '👑', size: 'text-3xl', scoreSize: 'text-4xl' },
@@ -19,12 +30,42 @@ const RANK_CONFIG = [
 
 // ── Speed rank styling for fastest 5 ──
 const SPEED_CONFIG = [
-  { icon: '🚀', label: 'الأسرع',  rowBg: 'bg-red-500/15',    border: 'border-red-400/40',    nameText: 'text-red-200',    timeText: 'text-red-300'    },
-  { icon: '⚡', label: 'الثاني',  rowBg: 'bg-yellow-500/12', border: 'border-yellow-400/30', nameText: 'text-yellow-200', timeText: 'text-yellow-300' },
-  { icon: '🔥', label: 'الثالث',  rowBg: 'bg-orange-500/12', border: 'border-orange-400/30', nameText: 'text-orange-200', timeText: 'text-orange-300' },
-  { icon: '💨', label: 'الرابع',  rowBg: 'bg-blue-500/12',   border: 'border-blue-400/30',   nameText: 'text-blue-200',   timeText: 'text-blue-300'   },
-  { icon: '⭐', label: 'الخامس',  rowBg: 'bg-purple-500/12', border: 'border-purple-400/30', nameText: 'text-purple-200', timeText: 'text-purple-300' },
+  { icon: '🚀', label: 'الأسرع', rowBg: 'bg-red-500/15',    border: 'border-red-400/40',    nameText: 'text-red-100',    timeText: 'text-red-300',    scoreText: 'text-red-200'    },
+  { icon: '⚡', label: 'الثاني', rowBg: 'bg-yellow-500/12', border: 'border-yellow-400/30', nameText: 'text-yellow-100', timeText: 'text-yellow-300', scoreText: 'text-yellow-200' },
+  { icon: '🔥', label: 'الثالث', rowBg: 'bg-orange-500/12', border: 'border-orange-400/30', nameText: 'text-orange-100', timeText: 'text-orange-300', scoreText: 'text-orange-200' },
+  { icon: '💨', label: 'الرابع', rowBg: 'bg-blue-500/12',   border: 'border-blue-400/30',   nameText: 'text-blue-100',   timeText: 'text-blue-300',   scoreText: 'text-blue-200'   },
+  { icon: '⭐', label: 'الخامس', rowBg: 'bg-purple-500/12', border: 'border-purple-400/30', nameText: 'text-purple-100', timeText: 'text-purple-300', scoreText: 'text-purple-200' },
 ];
+
+// ── Arabic voice announcement ──
+function announceArabic(text: string) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'ar-SA';
+    utterance.rate = 0.82;
+    utterance.pitch = 1.05;
+    utterance.volume = 1;
+    window.speechSynthesis.speak(utterance);
+  } catch {}
+}
+
+// ── Get fastest player (deduplicated, with answeredAt) ──
+function getFastest(players: Map<string, Player>): Player | null {
+  const seen = new Set<string>();
+  let fastest: Player | null = null;
+  Array.from(players.values())
+    .filter(p => p.answeredAt != null)
+    .sort((a, b) => (a.answeredAt ?? 0) - (b.answeredAt ?? 0))
+    .forEach(p => {
+      const key = p.name.trim().toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (!fastest) fastest = p;
+    });
+  return fastest;
+}
 
 // ── Teams compact header ──
 function TeamsHeader({ players, settings }: { players: Map<string, Player>; settings: GameSettings }) {
@@ -90,27 +131,41 @@ function TopThree({ players, isTeams, settings }: { players: Map<string, Player>
     <div className="flex flex-col gap-2">
       {sorted.map((p, i) => {
         const cfg = RANK_CONFIG[i];
+        const isFirst = i === 0;
         const teamColor = p.team === 1 ? 'text-blue-400' : p.team === 2 ? 'text-purple-400' : '';
 
         return (
           <div
             key={p.id}
-            className={`flex items-center gap-4 px-5 py-4 rounded-2xl border ${cfg.rowBg} ${cfg.border}`}
+            className={`relative flex items-center gap-4 px-5 py-4 rounded-2xl border overflow-hidden ${cfg.rowBg} ${cfg.border} ${isFirst ? 'first-place-glow' : ''}`}
           >
-            {/* Rank icon badge */}
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-black flex-shrink-0 ${cfg.badgeBg} ${cfg.badgeText}`}>
+            {/* Floating stars — 1st place only */}
+            {isFirst && (
+              <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
+                {STARS.map((s, si) => (
+                  <span
+                    key={si}
+                    className="absolute bottom-1 text-xs star-rise"
+                    style={{ left: s.left, fontSize: s.size, animationDelay: s.delay }}
+                  >
+                    {s.emoji}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Rank badge */}
+            <div className={`relative z-10 w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-black flex-shrink-0 ${cfg.badgeBg} ${cfg.badgeText} ${isFirst ? 'pulse-gold' : ''}`}>
               {cfg.icon}
             </div>
 
             {/* Name + team */}
-            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-              <span className={`font-black truncate leading-tight ${cfg.nameText} ${cfg.size}`}>
+            <div className="relative z-10 flex-1 min-w-0 flex flex-col gap-0.5">
+              <span className={`font-black truncate leading-tight ${cfg.nameText} ${cfg.size} ${isFirst ? 'shimmer-gold' : ''}`}>
                 {p.name}
               </span>
               <div className="flex items-center gap-2">
-                {p.isCorrect && (
-                  <span className="text-emerald-400 font-black text-sm">✓ صحيح</span>
-                )}
+                {p.isCorrect && <span className="text-emerald-400 font-black text-sm">✓ صحيح</span>}
                 {isTeams && p.team && (
                   <span className={`text-sm font-bold ${teamColor}`}>
                     {p.team === 1 ? settings.team1Name : settings.team2Name}
@@ -120,7 +175,7 @@ function TopThree({ players, isTeams, settings }: { players: Map<string, Player>
             </div>
 
             {/* Score */}
-            <span className={`font-black flex-shrink-0 ${cfg.scoreText} ${cfg.scoreSize}`}>{p.score}</span>
+            <span className={`relative z-10 font-black flex-shrink-0 ${cfg.scoreText} ${cfg.scoreSize}`}>{p.score}</span>
           </div>
         );
       })}
@@ -128,7 +183,7 @@ function TopThree({ players, isTeams, settings }: { players: Map<string, Player>
   );
 }
 
-// ── Fastest 5 on current question (deduplicated by name) ──
+// ── Fastest 5 (deduplicated by name) ──
 function FastestFive({ players, questionStartTime }: { players: Map<string, Player>; questionStartTime: number }) {
   const seenNames = new Set<string>();
   const answered = Array.from(players.values())
@@ -145,13 +200,13 @@ function FastestFive({ players, questionStartTime }: { players: Map<string, Play
   if (answered.length === 0) {
     return (
       <div className="rounded-2xl border border-border bg-card/50 py-8 text-center">
-        <p className="text-muted-foreground font-bold">لم يجب أحد على هذا السؤال بعد</p>
+        <p className="text-muted-foreground font-bold">لم يُجب أحد بعد</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {answered.map((p, i) => {
         const cfg = SPEED_CONFIG[i] ?? SPEED_CONFIG[SPEED_CONFIG.length - 1];
         const elapsed = questionStartTime > 0
@@ -161,25 +216,28 @@ function FastestFive({ players, questionStartTime }: { players: Map<string, Play
         return (
           <div
             key={p.id}
-            className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border ${cfg.rowBg} ${cfg.border}`}
+            className={`flex items-center gap-3 px-4 py-4 rounded-2xl border ${cfg.rowBg} ${cfg.border}`}
           >
-            {/* Speed icon + rank */}
-            <div className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center text-xl flex-shrink-0">
+            {/* Speed icon */}
+            <div className="w-10 h-10 rounded-xl bg-black/25 flex items-center justify-center text-2xl flex-shrink-0">
               {cfg.icon}
             </div>
 
-            {/* Name */}
+            {/* Name + label */}
             <div className="flex-1 min-w-0">
               <p className={`font-black text-xl truncate leading-tight ${cfg.nameText}`}>{p.name}</p>
-              <p className={`text-xs font-bold ${cfg.timeText}`}>{cfg.label}</p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className={`text-xs font-black ${cfg.timeText}`}>{cfg.label}</span>
+                {elapsed && (
+                  <span className={`text-xs font-bold ${cfg.timeText} opacity-75`}>{elapsed} ث</span>
+                )}
+              </div>
             </div>
 
-            {/* Time + correct */}
-            <div className="flex flex-col items-end flex-shrink-0 gap-0.5">
-              {elapsed && (
-                <span className={`font-black text-lg ${cfg.timeText}`}>{elapsed}ث</span>
-              )}
-              <span className={`font-black text-sm ${p.isCorrect ? 'text-emerald-400' : 'text-red-400'}`}>
+            {/* Score + correct */}
+            <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+              <span className={`font-black text-2xl ${cfg.scoreText}`}>{p.score}</span>
+              <span className={`font-black text-xs ${p.isCorrect ? 'text-emerald-400' : 'text-red-400'}`}>
                 {p.isCorrect ? '✓ صحيح' : '✗ خطأ'}
               </span>
             </div>
@@ -194,6 +252,21 @@ function FastestFive({ players, questionStartTime }: { players: Map<string, Play
 export function TeamScoreScreen({ players, settings, questionIndex, totalQuestions, questionStartTime, onNext }: Props) {
   const isLast = questionIndex + 1 >= totalQuestions;
   const isTeams = settings.gameMode !== 'followers';
+
+  // Voice announcement for fastest player
+  useEffect(() => {
+    if (!settings.soundEnabled) return;
+    const fastest = getFastest(players);
+    if (!fastest) return;
+    const delay = setTimeout(() => {
+      announceArabic(`الأسرع هو ${fastest.name}`);
+    }, 700);
+    return () => {
+      clearTimeout(delay);
+      try { window.speechSynthesis?.cancel(); } catch {}
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="min-h-screen bg-electric flex flex-col p-4 pb-6 relative overflow-hidden">
@@ -216,10 +289,10 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
           </p>
         </div>
 
-        {/* Teams compact score — teams mode only */}
+        {/* Teams score bar — teams mode only */}
         {isTeams && <TeamsHeader players={players} settings={settings} />}
 
-        {/* ── Section 1: Top 3 leaderboard ── */}
+        {/* ── Section 1: الثلاثة الأوائل ── */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 px-1">
             <Crown className="w-5 h-5 text-yellow-400" />
@@ -229,11 +302,11 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
           <TopThree players={players} isTeams={isTeams} settings={settings} />
         </div>
 
-        {/* ── Section 2: Fastest 5 ── */}
+        {/* ── Section 2: أسرع خمسة ── */}
         <div className="flex flex-col gap-2 mt-1">
           <div className="flex items-center gap-2 px-1">
             <Zap className="w-5 h-5 text-orange-400" />
-            <h2 className="text-white font-black text-lg">أسرع خمسة على السؤال</h2>
+            <h2 className="text-white font-black text-xl">أسرع خمسة على السؤال</h2>
           </div>
           <FastestFive players={players} questionStartTime={questionStartTime} />
         </div>

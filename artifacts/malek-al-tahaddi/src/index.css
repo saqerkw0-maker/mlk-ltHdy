@@ -233,6 +233,19 @@
   100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
 }
 
+@keyframes first-place-glow {
+  0%, 100% { box-shadow: 0 0 18px hsl(43 96% 56% / 0.7), 0 0 36px hsl(43 96% 56% / 0.35); }
+  50%       { box-shadow: 0 0 32px hsl(43 96% 56% / 1),   0 0 64px hsl(43 96% 56% / 0.55), 0 0 90px hsl(43 96% 56% / 0.2); }
+}
+
+@keyframes star-rise {
+  0%   { opacity: 1; transform: translateY(0)     scale(1)   rotate(0deg);   }
+  100% { opacity: 0; transform: translateY(-55px) scale(0.4) rotate(200deg); }
+}
+
+.first-place-glow { animation: first-place-glow 1.6s ease-in-out infinite; }
+.star-rise        { animation: star-rise 2.2s ease-out infinite; }
+
 .pulse-blue { animation: pulse-glow 2s ease-in-out infinite; }
 .pulse-gold { animation: gold-glow 2s ease-in-out infinite; }
 .countdown-tick { animation: countdown-tick 0.3s ease-out; }
