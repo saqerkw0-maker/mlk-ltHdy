@@ -11,9 +11,11 @@ export function useTikFinity(
 ) {
   const LS_URL_KEY = `mtc-tikfinity-url:${username}`;
   const LS_ENABLED_KEY = `mtc-tikfinity-enabled:${username}`;
+  const LS_WEBHOOK_KEY = `mtc-tikfinity-webhook:${username}`;
 
   const [status, setStatus] = useState<TikFinityStatus>('disconnected');
   const [wsUrl, setWsUrlState] = useState<string>(() => localStorage.getItem(LS_URL_KEY) ?? '');
+  const [webhookUrl, setWebhookUrlState] = useState<string>(() => localStorage.getItem(LS_WEBHOOK_KEY) ?? '');
   const [enabled, setEnabled] = useState<boolean>(() => localStorage.getItem(LS_ENABLED_KEY) === 'true');
   const [lastMessage, setLastMessage] = useState<string>('');
   const [messageCount, setMessageCount] = useState(0);
@@ -152,6 +154,11 @@ export function useTikFinity(
     localStorage.setItem(LS_URL_KEY, url);
   }, []);
 
+  const saveWebhookUrl = useCallback((url: string) => {
+    setWebhookUrlState(url);
+    localStorage.setItem(LS_WEBHOOK_KEY, url);
+  }, []);
+
   const testConnection = useCallback((url: string) => {
     setStatus('connecting');
     closeWs();
@@ -210,11 +217,13 @@ export function useTikFinity(
   return {
     status,
     wsUrl,
+    webhookUrl,
     enabled,
     lastMessage,
     messageCount,
     answerCount,
     saveUrl,
+    saveWebhookUrl,
     testConnection,
     enableConnection,
     disableConnection,

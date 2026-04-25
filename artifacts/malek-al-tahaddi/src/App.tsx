@@ -383,12 +383,14 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
     return (
       <TikFinityConnectScreen
         wsUrl={tikfinity.wsUrl}
+        webhookUrl={tikfinity.webhookUrl}
         status={tikfinity.status}
         enabled={tikfinity.enabled}
         messageCount={tikfinity.messageCount}
         answerCount={tikfinity.answerCount}
         lastMessage={tikfinity.lastMessage}
         onSaveUrl={tikfinity.saveUrl}
+        onSaveWebhookUrl={tikfinity.saveWebhookUrl}
         onTest={tikfinity.testConnection}
         onEnable={tikfinity.enableConnection}
         onDisable={tikfinity.disableConnection}

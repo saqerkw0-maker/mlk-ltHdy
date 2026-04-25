@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import {
   ArrowRight, Wifi, WifiOff, Loader, CheckCircle, XCircle,
-  Save, Play, Square, Info, MessageSquare, Zap, AlertCircle
+  Save, Play, Square, Info, MessageSquare, Zap, AlertCircle, Link2, Copy
 } from 'lucide-react';
 import type { TikFinityStatus } from '../hooks/useTikFinity';
 
 interface Props {
   wsUrl: string;
+  webhookUrl: string;
   status: TikFinityStatus;
   enabled: boolean;
   messageCount: number;
   answerCount: number;
   lastMessage: string;
   onSaveUrl: (url: string) => void;
+  onSaveWebhookUrl: (url: string) => void;
   onTest: (url: string) => void;
   onEnable: (url: string) => void;
   onDisable: () => void;
@@ -43,16 +45,33 @@ function StatusBadge({ status }: { status: TikFinityStatus }) {
 }
 
 export function TikFinityConnectScreen({
-  wsUrl, status, enabled, messageCount, answerCount, lastMessage,
-  onSaveUrl, onTest, onEnable, onDisable, onBack,
+  wsUrl, webhookUrl, status, enabled, messageCount, answerCount, lastMessage,
+  onSaveUrl, onSaveWebhookUrl, onTest, onEnable, onDisable, onBack,
 }: Props) {
   const [localUrl, setLocalUrl] = useState(wsUrl);
+  const [localWebhookUrl, setLocalWebhookUrl] = useState(webhookUrl);
   const [saved, setSaved] = useState(false);
+  const [webhookSaved, setWebhookSaved] = useState(false);
+  const [webhookCopied, setWebhookCopied] = useState(false);
 
   function handleSave() {
     onSaveUrl(localUrl.trim());
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  }
+
+  function handleWebhookSave() {
+    onSaveWebhookUrl(localWebhookUrl.trim());
+    setWebhookSaved(true);
+    setTimeout(() => setWebhookSaved(false), 2000);
+  }
+
+  function handleWebhookCopy() {
+    if (!localWebhookUrl.trim()) return;
+    navigator.clipboard.writeText(localWebhookUrl.trim()).then(() => {
+      setWebhookCopied(true);
+      setTimeout(() => setWebhookCopied(false), 2000);
+    });
   }
 
   function handleTest() {
@@ -181,6 +200,54 @@ export function TikFinityConnectScreen({
               إيقاف الربط
             </button>
           )}
+        </div>
+
+        {/* Webhook URL */}
+        <div className="card-glow rounded-2xl p-4 flex flex-col gap-3">
+          <label className="text-white font-black text-sm flex items-center gap-2">
+            <Link2 className="w-4 h-4 text-purple-400" />
+            رابط الـ Webhook
+          </label>
+          <p className="text-muted-foreground text-xs font-bold leading-relaxed -mt-1">
+            أدخل رابط Webhook الخاص بك لاستقبال البيانات من TikFinity عبر HTTP.
+          </p>
+
+          <input
+            type="url"
+            value={localWebhookUrl}
+            onChange={e => { setLocalWebhookUrl(e.target.value); setWebhookSaved(false); setWebhookCopied(false); }}
+            placeholder="https://example.com/webhook"
+            className="w-full bg-background border border-input rounded-xl px-3 py-3 text-white text-sm font-mono text-left focus:outline-none focus:ring-2 focus:ring-purple-500"
+            dir="ltr"
+            autoCapitalize="none"
+            autoCorrect="off"
+          />
+
+          <div className="flex gap-2">
+            <button
+              onClick={handleWebhookSave}
+              className={`flex-1 py-3 rounded-xl font-black text-sm flex items-center justify-center gap-2 active:scale-95 border transition-all ${
+                webhookSaved
+                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                  : 'bg-card border-border text-white hover:border-purple-500/50'
+              }`}
+            >
+              {webhookSaved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+              {webhookSaved ? 'تم الحفظ!' : 'حفظ الرابط'}
+            </button>
+            <button
+              onClick={handleWebhookCopy}
+              disabled={!localWebhookUrl.trim()}
+              className={`flex-1 py-3 rounded-xl font-black text-sm flex items-center justify-center gap-2 active:scale-95 border transition-all disabled:opacity-40 ${
+                webhookCopied
+                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                  : 'bg-purple-600/20 border-purple-500/40 text-purple-300'
+              }`}
+            >
+              {webhookCopied ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {webhookCopied ? 'تم النسخ!' : 'نسخ الرابط'}
+            </button>
+          </div>
         </div>
 
         {/* How to guide */}
