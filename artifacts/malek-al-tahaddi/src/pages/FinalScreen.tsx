@@ -3,6 +3,28 @@ import { Trophy, RotateCcw, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 import { useSound } from '../hooks/useSound';
 
+function winnerChampSize(name: string): string {
+  const len = name.length;
+  if (len <= 6)  return 'text-5xl';
+  if (len <= 10) return 'text-4xl';
+  if (len <= 14) return 'text-3xl';
+  return 'text-2xl';
+}
+
+function leaderChampSize(name: string): string {
+  const len = name.length;
+  if (len <= 9)  return 'text-2xl';
+  if (len <= 13) return 'text-xl';
+  return 'text-lg';
+}
+
+function teamChampSize(name: string): string {
+  const len = name.length;
+  if (len <= 8)  return 'text-2xl';
+  if (len <= 13) return 'text-xl';
+  return 'text-base';
+}
+
 interface Props {
   players: Player[];
   settings: GameSettings;
@@ -64,7 +86,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
               <div className="card-glow rounded-3xl p-5 border-2 border-yellow-500/40 bg-yellow-500/5 flex flex-col items-center gap-2">
                 <Crown className="w-10 h-10 text-yellow-400" />
                 <p className="text-yellow-400 font-black text-sm">الفائز الأول</p>
-                <p className="text-white font-black text-2xl text-center leading-tight">{winner.name}</p>
+                <p className={`name-champ text-white text-center shimmer-gold ${winnerChampSize(winner.name)}`}>{winner.name}</p>
                 <div className="flex items-baseline gap-1">
                   <p className="text-yellow-300 font-black text-5xl">{winner.score}</p>
                   <p className="text-yellow-400/70 font-bold text-base">نقطة</p>
@@ -86,7 +108,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                     }`}>
                       {i + 1}
                     </span>
-                    <span className="flex-1 text-white font-bold text-base truncate">{p.name}</span>
+                    <span className={`flex-1 name-champ text-white ${leaderChampSize(p.name)}`}>{p.name}</span>
                     <div className="text-center">
                       <p className="text-yellow-400 font-black text-xl">{p.score}</p>
                       <p className="text-muted-foreground text-xs">نقطة</p>
@@ -116,7 +138,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                   'border-blue-600/20 bg-blue-600/5'
                 }`}>
                   {t1Wins && <Crown className="w-6 h-6 text-yellow-400" />}
-                  <p className="text-blue-200 font-black text-sm text-center">{settings.team1Name}</p>
+                  <p className={`name-champ text-blue-100 text-center ${teamChampSize(settings.team1Name)}`}>{settings.team1Name}</p>
                   <p className={`font-black text-5xl ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
                   <p className="text-muted-foreground text-xs">{t1Count} لاعب</p>
                 </div>
@@ -133,20 +155,24 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                   'border-purple-600/20 bg-purple-600/5'
                 }`}>
                   {t2Wins && <Crown className="w-6 h-6 text-yellow-400" />}
-                  <p className="text-purple-200 font-black text-sm text-center">{settings.team2Name}</p>
+                  <p className={`name-champ text-purple-100 text-center ${teamChampSize(settings.team2Name)}`}>{settings.team2Name}</p>
                   <p className={`font-black text-5xl ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
                   <p className="text-muted-foreground text-xs">{t2Count} لاعب</p>
                 </div>
               </div>
 
               {/* Final verdict */}
-              <div className="mt-4 text-center py-3 rounded-2xl bg-card border border-border">
-                <p className="text-white font-black text-base">
-                  {tied
-                    ? '🤝 التعادل — كلا الفريقين أبلى بلاءً حسناً!'
-                    : `🏆 ${t1Wins ? settings.team1Name : settings.team2Name} يفوز بالتحدي!`
-                  }
-                </p>
+              <div className="mt-4 text-center py-4 rounded-2xl bg-card border border-border flex flex-col gap-1">
+                {tied ? (
+                  <p className="text-white font-black text-base">🤝 التعادل — كلا الفريقين أبلى بلاءً حسناً!</p>
+                ) : (
+                  <>
+                    <p className="text-yellow-400 font-bold text-sm">🏆 الفائز</p>
+                    <p className={`name-champ text-yellow-200 ${teamChampSize(t1Wins ? settings.team1Name : settings.team2Name)}`}>
+                      {t1Wins ? settings.team1Name : settings.team2Name}
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 
@@ -158,7 +184,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-muted-foreground text-xs">أفضل لاعب فردي</p>
-                  <p className="text-white font-black text-base truncate">{winner.name}</p>
+                  <p className={`name-champ text-white ${leaderChampSize(winner.name)}`}>{winner.name}</p>
                   <p className="text-yellow-400 text-xs font-bold">
                     {winner.team === 1 ? settings.team1Name : settings.team2Name}
                   </p>
@@ -182,7 +208,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                       i === 2 ? 'bg-orange-400/20 text-orange-400' :
                       'bg-card text-muted-foreground'
                     }`}>{i + 1}</span>
-                    <span className="flex-1 text-white font-bold text-sm truncate">{p.name}</span>
+                    <span className={`flex-1 name-champ text-white ${leaderChampSize(p.name)}`}>{p.name}</span>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
                       p.team === 1 ? 'bg-blue-600/20 text-blue-300' : 'bg-purple-600/20 text-purple-300'
                     }`}>

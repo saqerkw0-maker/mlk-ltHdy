@@ -2,6 +2,24 @@ import { useEffect } from 'react';
 import { ArrowLeft, Trophy, Zap, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 
+// Dynamic font size based on name length and rank position
+function rankNameSize(rank: number, len: number): string {
+  if (rank === 0) {
+    if (len <= 7)  return 'text-4xl';
+    if (len <= 11) return 'text-3xl';
+    return 'text-2xl';
+  }
+  if (len <= 7)  return 'text-3xl';
+  if (len <= 11) return 'text-2xl';
+  return 'text-xl';
+}
+
+function speedNameSize(len: number): string {
+  if (len <= 8)  return 'text-2xl';
+  if (len <= 13) return 'text-xl';
+  return 'text-lg';
+}
+
 interface Props {
   players: Map<string, Player>;
   settings: GameSettings;
@@ -160,8 +178,8 @@ function TopThree({ players, isTeams, settings }: { players: Map<string, Player>
             </div>
 
             {/* Name + team */}
-            <div className="relative z-10 flex-1 min-w-0 flex flex-col gap-0.5">
-              <span className={`font-black truncate leading-tight ${cfg.nameText} ${cfg.size} ${isFirst ? 'shimmer-gold' : ''}`}>
+            <div className="relative z-10 flex-1 min-w-0 flex flex-col gap-1">
+              <span className={`name-champ ${cfg.nameText} ${rankNameSize(i, p.name.length)} ${isFirst ? 'shimmer-gold' : ''}`}>
                 {p.name}
               </span>
               <div className="flex items-center gap-2">
@@ -225,7 +243,7 @@ function FastestFive({ players, questionStartTime }: { players: Map<string, Play
 
             {/* Name + label */}
             <div className="flex-1 min-w-0">
-              <p className={`font-black text-xl truncate leading-tight ${cfg.nameText}`}>{p.name}</p>
+              <p className={`name-champ ${cfg.nameText} ${speedNameSize(p.name.length)}`}>{p.name}</p>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className={`text-xs font-black ${cfg.timeText}`}>{cfg.label}</span>
                 {elapsed && (
