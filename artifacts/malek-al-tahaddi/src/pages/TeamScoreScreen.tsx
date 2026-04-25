@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, Trophy, Zap, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
+import { useSound } from '../hooks/useSound';
 
 // Dynamic font size based on name length and rank position
 function rankNameSize(rank: number, len: number): string {
@@ -328,8 +329,9 @@ function FastestFive({ players, questionStartTime }: { players: Map<string, Play
 export function TeamScoreScreen({ players, settings, questionIndex, totalQuestions, questionStartTime, onNext }: Props) {
   const isLast = questionIndex + 1 >= totalQuestions;
   const isTeams = settings.gameMode !== 'followers';
+  const { play } = useSound(settings);
 
-  // Voice announcement for fastest player
+  // SFX + voice announcement for fastest player
   const customAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -337,34 +339,34 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
     const fastest = getFastest(players);
     if (!fastest) return;
 
-    const delay = setTimeout(() => {
-      const voiceSource = settings.voiceSource ?? 'browser';
+    // ① SFX fires first (dramatic reveal sound)
+    const sfxDelay = setTimeout(() => play('fastestReveal'), 600);
+
+    // ② Voice fires after the SFX build-up (~1s into the SFX)
+    const voiceDelay = setTimeout(() => {
+      const voiceSource    = settings.voiceSource    ?? 'browser';
       const customVoiceData = settings.customVoiceData ?? '';
 
       if (voiceSource !== 'browser' && customVoiceData) {
-        // Play the custom audio clip first
         const audio = new Audio(customVoiceData);
-        audio.volume = 1;
+        audio.volume = Math.max(0, Math.min(1, settings.soundVolume ?? 0.72));
         customAudioRef.current = audio;
-
-        audio.play().catch(() => {
-          // Fallback if audio fails to play
-          announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
-        });
-
-        // After the clip ends, say just the winner's name via browser TTS
+        audio.play().catch(() =>
+          announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle)
+        );
         audio.onended = () => {
-          setTimeout(() => {
-            announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
-          }, 150);
+          setTimeout(() =>
+            announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle)
+          , 150);
         };
       } else {
         announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
       }
-    }, 700);
+    }, 1500);
 
     return () => {
-      clearTimeout(delay);
+      clearTimeout(sfxDelay);
+      clearTimeout(voiceDelay);
       if (customAudioRef.current) {
         customAudioRef.current.pause();
         customAudioRef.current = null;

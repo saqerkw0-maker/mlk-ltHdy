@@ -34,7 +34,7 @@ export function QuestionScreen({
   showingResult, questionStartTime, settings, floatingAnswers,
   onReveal, onGoToTeamScore, onSimulateFake, onSimulateMultiple, onSubmitAnswer,
 }: Props) {
-  const { play } = useSound(settings.soundEnabled);
+  const { play } = useSound(settings);
   const [timeLeft, setTimeLeft] = useState(settings.questionDuration);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasRevealedRef = useRef(false);
@@ -53,7 +53,7 @@ export function QuestionScreen({
     lastTickRef.current = -1;
     soundPlayedRef.current = false;
     setLocalAnswered(null);
-    play('start');
+    play('roundStart');
   }, [question.id, settings.questionDuration]);
 
   // Question timer

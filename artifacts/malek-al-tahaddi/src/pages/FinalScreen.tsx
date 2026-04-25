@@ -32,11 +32,11 @@ interface Props {
 }
 
 export function FinalScreen({ players, settings, onRestart }: Props) {
-  const { play } = useSound(settings.soundEnabled);
+  const { play } = useSound(settings);
   const isFollowers = settings.gameMode === 'followers';
 
   useEffect(() => {
-    play('win');
+    play('gameEnd');
   }, []);
 
   // Teams mode calculations

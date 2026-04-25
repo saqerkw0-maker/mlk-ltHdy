@@ -31,11 +31,16 @@ export interface Player {
   team?: 1 | 2;
 }
 
+export type SfxEvent = 'roundStart' | 'tick' | 'countdown' | 'correct' | 'wrong' | 'fastestReveal' | 'winner' | 'gameEnd';
+
 export interface GameSettings {
   questionDuration: number;
   totalQuestions: number;
   competitionName: string;
   soundEnabled: boolean;
+  sfxEnabled: boolean;
+  soundVolume: number;
+  customSfx: Partial<Record<SfxEvent, string>>;
   voiceStyle: 'default' | 'gulf-male' | 'gulf-energetic';
   voiceSource: 'browser' | 'file' | 'recording';
   customVoiceData: string;
