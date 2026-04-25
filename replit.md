@@ -23,5 +23,25 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
+- `pnpm --filter @workspace/malek-al-tahaddi run dev` — run ملك التحدي frontend
+
+## Artifacts
+
+### ملك التحدي - TikTok Live (`artifacts/malek-al-tahaddi`)
+- **Type**: react-vite (frontend-only, no backend needed)
+- **Preview path**: `/`
+- **Description**: نظام اختبارات ومسابقات تفاعلية للبث المباشر على TikTok
+- **Language**: Arabic (RTL)
+- **Stack**: React + Vite + Tailwind CSS + Cairo font
+- **Features**:
+  - واجهة بداية داكنة بأزرق كهربائي وذهبي
+  - شاشة أسئلة مع مؤقت تنازلي وشريط تقدم
+  - نظام استقبال إجابات الجمهور (A/B/C/D) مع محاكاة محلية
+  - لوحة صدارة لأفضل 10 لاعبين
+  - إدارة الأسئلة (إضافة/تعديل/حذف)
+  - مؤثرات صوتية عبر Web Audio API
+  - جاهز للربط مع TikTok Live API أو TikFinity Webhook
+
+See `artifacts/malek-al-tahaddi/README.md` for full documentation.
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
