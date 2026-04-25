@@ -84,13 +84,33 @@ export function useTikFinity(onSubmitAnswer: (s: AnswerSubmission) => void) {
             'مشارك'
           ).toString();
 
-          const upper = comment.toUpperCase();
-          if (['A', 'B', 'C', 'D'].includes(upper)) {
+          // Try to parse team + answer together, e.g. "1 A", "2B", "١ ب"
+          // Arabic letter equivalents: أ=A, ب=B, ج=C, د=D
+          const normalized = comment.trim()
+            .replace(/[١]/g, '1').replace(/[٢]/g, '2')
+            .replace(/أ/g, 'A').replace(/ب/g, 'B')
+            .replace(/ج/g, 'C').replace(/د/g, 'D');
+
+          const teamAnswerMatch = normalized.match(/^([12])\s*([AaBbCcDd])$/);
+          const soloAnswerMatch = normalized.match(/^([AaBbCcDd])$/);
+
+          let detectedTeam: 1 | 2 | undefined;
+          let detectedAnswer: 'A' | 'B' | 'C' | 'D' | undefined;
+
+          if (teamAnswerMatch) {
+            detectedTeam = teamAnswerMatch[1] === '1' ? 1 : 2;
+            detectedAnswer = teamAnswerMatch[2].toUpperCase() as 'A' | 'B' | 'C' | 'D';
+          } else if (soloAnswerMatch) {
+            detectedAnswer = soloAnswerMatch[1].toUpperCase() as 'A' | 'B' | 'C' | 'D';
+          }
+
+          if (detectedAnswer) {
             setAnswerCount(c => c + 1);
             onSubmitRef.current({
               playerName: nickname,
-              answer: upper as 'A' | 'B' | 'C' | 'D',
+              answer: detectedAnswer,
               timestamp: Date.now(),
+              team: detectedTeam,
             });
           }
         } catch {}
