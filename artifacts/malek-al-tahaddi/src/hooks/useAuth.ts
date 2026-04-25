@@ -100,5 +100,36 @@ export function useAuth() {
     ...users.map(u => ({ username: u.username, isAdmin: false })),
   ];
 
-  return { currentUser, login, logout, addUser, removeUser, allUsers };
+  // Returns a shareable base64 code containing all non-admin users (with pins)
+  const exportUsersCode = useCallback((): string => {
+    const raw = loadUsers();
+    return btoa(unescape(encodeURIComponent(JSON.stringify(raw))));
+  }, []);
+
+  // Imports users from a code produced by exportUsersCode; merges without duplicates
+  const importUsersCode = useCallback((code: string): 'ok' | 'invalid' | 'empty' => {
+    try {
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+      if (!Array.isArray(decoded) || decoded.length === 0) return 'empty';
+      const valid = (decoded as unknown[]).filter(
+        (u): u is StoredUser =>
+          typeof (u as StoredUser).username === 'string' &&
+          typeof (u as StoredUser).pin === 'string',
+      );
+      if (valid.length === 0) return 'invalid';
+      const current = loadUsers();
+      const merged = [...current];
+      for (const u of valid) {
+        if (!merged.some(m => m.username.toLowerCase() === u.username.toLowerCase())) {
+          merged.push(u);
+        }
+      }
+      setUsers(merged);
+      return 'ok';
+    } catch {
+      return 'invalid';
+    }
+  }, [setUsers]);
+
+  return { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, importUsersCode };
 }

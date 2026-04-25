@@ -217,7 +217,7 @@ function EndButton({ onClick }: { onClick: () => void }) {
 export default function App() {
   const [showSummary, setShowSummary] = useState(false);
 
-  const { currentUser, login, logout, addUser, removeUser, allUsers } = useAuth();
+  const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, importUsersCode } = useAuth();
 
   const {
     screen, setScreen,
@@ -308,7 +308,7 @@ export default function App() {
   }
 
   if (!currentUser) {
-    return <LoginScreen onLogin={login} />;
+    return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
   }
 
   if (screen === 'admin-users') {
@@ -317,6 +317,7 @@ export default function App() {
         allUsers={allUsers}
         onAddUser={addUser}
         onRemoveUser={removeUser}
+        onExportCode={exportUsersCode}
         onBack={() => setScreen('home')}
       />
     );

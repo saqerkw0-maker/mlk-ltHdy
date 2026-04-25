@@ -1,21 +1,23 @@
 import { useState } from 'react';
-import { ArrowRight, UserPlus, Trash2, Crown, Shield, Eye, EyeOff, CheckCircle } from 'lucide-react';
+import { ArrowRight, UserPlus, Trash2, Crown, Shield, Eye, EyeOff, CheckCircle, Copy, Share2 } from 'lucide-react';
 import type { useAuth } from '../hooks/useAuth';
 
 interface Props {
   allUsers: ReturnType<typeof useAuth>['allUsers'];
   onAddUser: ReturnType<typeof useAuth>['addUser'];
   onRemoveUser: ReturnType<typeof useAuth>['removeUser'];
+  onExportCode: ReturnType<typeof useAuth>['exportUsersCode'];
   onBack: () => void;
 }
 
-export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onBack }: Props) {
+export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCode, onBack }: Props) {
   const [newUsername, setNewUsername] = useState('');
   const [newPin,      setNewPin]      = useState('');
   const [showPin,     setShowPin]     = useState(false);
   const [formError,   setFormError]   = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const [deleting,    setDeleting]    = useState<string | null>(null);
+  const [copied,      setCopied]      = useState(false);
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -72,6 +74,36 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onBack }: 
             أنت المشرف الرئيسي. يمكنك إضافة مستخدمين جدد أو حذفهم. المشرف الرئيسي لا يمكن حذفه.
           </p>
         </div>
+
+        {/* Export code card */}
+        {allUsers.length > 1 && (
+          <div className="card-glow rounded-2xl p-4 flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-blue-400" />
+              <span className="text-white font-black text-sm">مشاركة الحسابات مع الأجهزة الأخرى</span>
+            </div>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              انسخ هذا الرمز وأرسله للمستخدمين — يلصقونه في شاشة الدخول مرة واحدة فقط ثم يدخلون باسم المستخدم والرقم السري.
+            </p>
+            <button
+              onClick={() => {
+                const code = onExportCode();
+                navigator.clipboard.writeText(code).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 3000);
+                });
+              }}
+              className={`w-full py-3 rounded-xl font-black text-sm flex items-center justify-center gap-2 active:scale-95 transition-all ${
+                copied
+                  ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300'
+                  : 'bg-blue-600/20 border border-blue-500/40 text-blue-300'
+              }`}
+            >
+              {copied ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copied ? 'تم النسخ ✓' : 'نسخ رمز الحسابات'}
+            </button>
+          </div>
+        )}
 
         {/* Add user form */}
         <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">

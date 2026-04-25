@@ -1,18 +1,22 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Lock, User, LogIn } from 'lucide-react';
+import { Eye, EyeOff, Lock, User, LogIn, Download, CheckCircle, ChevronDown } from 'lucide-react';
 import type { useAuth } from '../hooks/useAuth';
 
 interface Props {
   onLogin: ReturnType<typeof useAuth>['login'];
+  onImportCode: ReturnType<typeof useAuth>['importUsersCode'];
 }
 
-export function LoginScreen({ onLogin }: Props) {
+export function LoginScreen({ onLogin, onImportCode }: Props) {
   const [username, setUsername] = useState('');
   const [pin,      setPin]      = useState('');
   const [showPin,  setShowPin]  = useState(false);
   const [error,    setError]    = useState('');
   const [loading,  setLoading]  = useState(false);
   const [shake,    setShake]    = useState(false);
+  const [showImport,   setShowImport]   = useState(false);
+  const [importCode,   setImportCode]   = useState('');
+  const [importStatus, setImportStatus] = useState<'idle' | 'ok' | 'error'>('idle');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -33,6 +37,19 @@ export function LoginScreen({ onLogin }: Props) {
     setError(msg);
     setShake(true);
     setTimeout(() => setShake(false), 600);
+  }
+
+  function handleImport() {
+    if (!importCode.trim()) return;
+    const result = onImportCode(importCode.trim());
+    if (result === 'ok') {
+      setImportStatus('ok');
+      setImportCode('');
+      setTimeout(() => { setImportStatus('idle'); setShowImport(false); }, 2500);
+    } else {
+      setImportStatus('error');
+      setTimeout(() => setImportStatus('idle'), 2500);
+    }
   }
 
   return (
@@ -134,7 +151,53 @@ export function LoginScreen({ onLogin }: Props) {
           </button>
         </form>
 
-        <p className="text-center text-muted-foreground/50 text-xs mt-6">
+        {/* Import section */}
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={() => { setShowImport(v => !v); setImportStatus('idle'); }}
+            className="w-full flex items-center justify-center gap-1.5 text-muted-foreground/60 text-xs font-bold py-1 hover:text-muted-foreground transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            لديك رمز حسابات؟ استورده هنا
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showImport ? 'rotate-180' : ''}`} />
+          </button>
+
+          {showImport && (
+            <div className="mt-2 flex flex-col gap-2">
+              <textarea
+                value={importCode}
+                onChange={e => { setImportCode(e.target.value); setImportStatus('idle'); }}
+                placeholder="الصق رمز الحسابات هنا..."
+                rows={3}
+                dir="ltr"
+                className="w-full bg-background border border-input rounded-xl px-4 py-3 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-muted-foreground/40 resize-none"
+              />
+              {importStatus === 'ok' && (
+                <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3 py-2 text-emerald-400 text-xs font-bold">
+                  <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                  تم استيراد الحسابات بنجاح — يمكنك الدخول الآن
+                </div>
+              )}
+              {importStatus === 'error' && (
+                <p className="text-red-400 text-xs font-bold bg-red-500/10 border border-red-500/25 rounded-xl px-3 py-2">
+                  ⚠️ الرمز غير صالح — تأكد من نسخه كاملاً
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleImport}
+                disabled={!importCode.trim()}
+                className="w-full py-2.5 rounded-xl bg-blue-600/20 border border-blue-500/40 text-blue-300 font-black text-sm flex items-center justify-center gap-2 active:scale-95 disabled:opacity-40"
+              >
+                <Download className="w-4 h-4" />
+                استيراد الحسابات
+              </button>
+            </div>
+          )}
+        </div>
+
+        <p className="text-center text-muted-foreground/50 text-xs mt-4">
           التطبيق محمي بكلمة مرور • تواصل مع المشرف للحصول على حساب
         </p>
       </div>
