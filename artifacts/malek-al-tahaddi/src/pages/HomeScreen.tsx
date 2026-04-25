@@ -1,6 +1,7 @@
-import { Trophy, Settings, Play, TrendingUp, Users, Wifi, Radio, CheckCircle, XCircle, Loader, History } from 'lucide-react';
+import { Trophy, Settings, Play, TrendingUp, Users, Wifi, Radio, CheckCircle, XCircle, Loader, History, Shield, LogOut } from 'lucide-react';
 import type { GameSettings } from '../types';
 import type { TikFinityStatus } from '../hooks/useTikFinity';
+import type { AppUser } from '../hooks/useAuth';
 
 interface Props {
   settings: GameSettings;
@@ -10,6 +11,9 @@ interface Props {
   onTikTokGuide: () => void;
   onTikFinityConnect: () => void;
   onHistory: () => void;
+  onAdminUsers: () => void;
+  onLogout: () => void;
+  currentUser: AppUser;
   totalQuestions: number;
   tikfinityStatus: TikFinityStatus;
   tikfinityEnabled: boolean;
@@ -37,7 +41,8 @@ function TikFinityBadge({ status, enabled }: { status: TikFinityStatus; enabled:
 
 export function HomeScreen({
   settings, onStart, onSettings, onManageQuestions, onTikTokGuide,
-  onTikFinityConnect, onHistory, totalQuestions, tikfinityStatus, tikfinityEnabled
+  onTikFinityConnect, onHistory, onAdminUsers, onLogout, currentUser,
+  totalQuestions, tikfinityStatus, tikfinityEnabled
 }: Props) {
   return (
     <div className="min-h-screen bg-electric flex flex-col items-center justify-center p-4 relative overflow-hidden">
@@ -191,6 +196,45 @@ export function HomeScreen({
           <Wifi className="w-4 h-4 text-blue-400" />
           كيفية ربط TikTok Live
         </button>
+
+        {/* Admin: manage users */}
+        {currentUser.isAdmin && (
+          <button
+            onClick={onAdminUsers}
+            data-testid="button-admin-users"
+            className="w-full py-3.5 rounded-xl bg-yellow-500/8 border border-yellow-500/30 hover:bg-yellow-500/15 text-yellow-300 font-bold text-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
+          >
+            <Shield className="w-4 h-4 text-yellow-400" />
+            إدارة المستخدمين
+          </button>
+        )}
+
+        {/* User bar + logout */}
+        <div className="flex items-center justify-between bg-card border border-border rounded-xl px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
+              currentUser.isAdmin ? 'bg-yellow-500/15 border border-yellow-500/40' : 'bg-blue-500/10 border border-blue-500/30'
+            }`}>
+              {currentUser.isAdmin
+                ? <Shield className="w-3.5 h-3.5 text-yellow-400" />
+                : <span className="text-blue-400 font-black text-xs">{currentUser.username.charAt(0).toUpperCase()}</span>
+              }
+            </div>
+            <div>
+              <p className={`font-black text-xs ${currentUser.isAdmin ? 'text-yellow-300' : 'text-white'}`}>
+                {currentUser.username}
+              </p>
+              <p className="text-muted-foreground text-xs">{currentUser.isAdmin ? 'مشرف رئيسي' : 'مستخدم'}</p>
+            </div>
+          </div>
+          <button
+            onClick={onLogout}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600/10 border border-red-500/25 text-red-400 text-xs font-black hover:bg-red-600/20 active:scale-95 transition-all"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            خروج
+          </button>
+        </div>
 
         <p className="text-center text-muted-foreground text-xs">
           {settings.gameMode === 'followers'

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { LogOut, X, Crown, Users, ChevronLeft } from 'lucide-react';
 import { useGame } from './hooks/useGame';
+import { useAuth } from './hooks/useAuth';
 import { setupAudioUnlock } from './utils/audioUnlock';
 import { useTikFinity } from './hooks/useTikFinity';
+import { LoginScreen } from './pages/LoginScreen';
+import { AdminUsersScreen } from './pages/AdminUsersScreen';
 import { HomeScreen } from './pages/HomeScreen';
 import { SettingsScreen } from './pages/SettingsScreen';
 import { QuestionScreen } from './pages/QuestionScreen';
@@ -207,6 +210,8 @@ function EndButton({ onClick }: { onClick: () => void }) {
 export default function App() {
   const [showSummary, setShowSummary] = useState(false);
 
+  const { currentUser, login, logout, addUser, removeUser, allUsers } = useAuth();
+
   const {
     screen, setScreen,
     currentQuestionIndex,
@@ -285,6 +290,21 @@ export default function App() {
     setShowSummary(true);
   }
 
+  if (!currentUser) {
+    return <LoginScreen onLogin={login} />;
+  }
+
+  if (screen === 'admin-users') {
+    return (
+      <AdminUsersScreen
+        allUsers={allUsers}
+        onAddUser={addUser}
+        onRemoveUser={removeUser}
+        onBack={() => setScreen('home')}
+      />
+    );
+  }
+
   if (screen === 'home') {
     return (
       <HomeScreen
@@ -295,6 +315,9 @@ export default function App() {
         onTikTokGuide={() => setScreen('tiktok-guide')}
         onTikFinityConnect={() => setScreen('tikfinity-connect')}
         onHistory={() => setScreen('history')}
+        onAdminUsers={() => setScreen('admin-users')}
+        onLogout={logout}
+        currentUser={currentUser}
         totalQuestions={questions.length}
         tikfinityStatus={tikfinity.status}
         tikfinityEnabled={tikfinity.enabled}
