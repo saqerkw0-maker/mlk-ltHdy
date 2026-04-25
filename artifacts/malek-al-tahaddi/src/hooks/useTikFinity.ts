@@ -6,7 +6,11 @@ export type TikFinityStatus = 'disconnected' | 'connecting' | 'connected' | 'err
 const LS_URL_KEY = 'mtc-tikfinity-url';
 const LS_ENABLED_KEY = 'mtc-tikfinity-enabled';
 
-export function useTikFinity(onSubmitAnswer: (s: AnswerSubmission) => void) {
+export function useTikFinity(
+  onSubmitAnswer: (s: AnswerSubmission) => void,
+  onTeamJoin?: (playerName: string, team: 1 | 2) => void,
+  teamNames?: { team1: string; team2: string },
+) {
   const [status, setStatus] = useState<TikFinityStatus>('disconnected');
   const [wsUrl, setWsUrlState] = useState<string>(() => localStorage.getItem(LS_URL_KEY) ?? '');
   const [enabled, setEnabled] = useState<boolean>(() => localStorage.getItem(LS_ENABLED_KEY) === 'true');
@@ -17,6 +21,10 @@ export function useTikFinity(onSubmitAnswer: (s: AnswerSubmission) => void) {
   const wsRef = useRef<WebSocket | null>(null);
   const onSubmitRef = useRef(onSubmitAnswer);
   onSubmitRef.current = onSubmitAnswer;
+  const onTeamJoinRef = useRef(onTeamJoin);
+  onTeamJoinRef.current = onTeamJoin;
+  const teamNamesRef = useRef(teamNames);
+  teamNamesRef.current = teamNames;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
@@ -90,6 +98,24 @@ export function useTikFinity(onSubmitAnswer: (s: AnswerSubmission) => void) {
             .replace(/[١]/g, '1').replace(/[٢]/g, '2')
             .replace(/أ/g, 'A').replace(/ب/g, 'B')
             .replace(/ج/g, 'C').replace(/د/g, 'D');
+
+          // ── Team-join phase detection ──
+          if (onTeamJoinRef.current) {
+            const commentLower = comment.trim().toLowerCase();
+            const t1 = (teamNamesRef.current?.team1 ?? '').trim().toLowerCase();
+            const t2 = (teamNamesRef.current?.team2 ?? '').trim().toLowerCase();
+            let joinedTeam: 1 | 2 | undefined;
+            if (normalized === '1' || (t1 && commentLower === t1)) {
+              joinedTeam = 1;
+            } else if (normalized === '2' || (t2 && commentLower === t2)) {
+              joinedTeam = 2;
+            }
+            if (joinedTeam !== undefined) {
+              onTeamJoinRef.current(nickname, joinedTeam);
+              setAnswerCount(c => c + 1);
+              return;
+            }
+          }
 
           const teamAnswerMatch = normalized.match(/^([12])\s*([AaBbCcDd])$/);
           const soloAnswerMatch = normalized.match(/^([AaBbCcDd])$/);

@@ -218,13 +218,41 @@ export function useGame() {
     setShowingResult(false);
     setManualCorrectAnswer(null);
     setGroupTurnTeamWins({ 1: 0, 2: 0 });
-    setScreen('question');
-    setQuestionStartTime(Date.now());
     teamCounterRef.current = { 1: 0, 2: 0 };
     scoresCalcIndexRef.current = -1;
     teamWinAwardedRef.current = -1;
     answeredThisQuestionRef.current = new Set();
+    if (settingsRef.current.gameMode === 'teams') {
+      setScreen('team-join');
+    } else {
+      setScreen('question');
+      setQuestionStartTime(Date.now());
+    }
   }, [questions, settings]);
+
+  // Called when the team-join countdown ends or admin skips it
+  const beginQuestions = useCallback(() => {
+    setScreen('question');
+    setQuestionStartTime(Date.now());
+    answeredThisQuestionRef.current = new Set();
+  }, []);
+
+  // Register a player into a team during the join phase (no answer recorded)
+  const joinTeam = useCallback((playerName: string, team: 1 | 2) => {
+    const pid = playerName.toLowerCase().replace(/\s/g, '_');
+    setPlayers(prev => {
+      if (prev.has(pid)) return prev;
+      const next = new Map(prev);
+      next.set(pid, {
+        id: pid,
+        name: playerName,
+        score: 0,
+        team,
+      });
+      teamCounterRef.current[team]++;
+      return next;
+    });
+  }, []);
 
   // Which team owns the current question (group-turn mode only)
   const activeTurnTeam: 1 | 2 = currentQuestionIndex % 2 === 0 ? 1 : 2;
@@ -448,6 +476,12 @@ export function useGame() {
     submitAnswer({ playerName: randomName, answer: randomAnswer, timestamp: Date.now() });
   }, [submitAnswer]);
 
+  const simulateFakeJoin = useCallback(() => {
+    const randomName = FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)] + '_' + Math.floor(Math.random() * 99);
+    const team: 1 | 2 = Math.random() < 0.5 ? 1 : 2;
+    joinTeam(randomName, team);
+  }, [joinTeam]);
+
   const simulateMultipleFakeAnswers = useCallback(() => {
     const count = Math.floor(Math.random() * 3) + 2;
     for (let i = 0; i < count; i++) {
@@ -503,12 +537,15 @@ export function useGame() {
     floatingAnswers,
     settings, setSettings,
     startGame,
+    beginQuestions,
+    joinTeam,
     submitAnswer,
     revealAnswer,
     revealWithManualAnswer,
     revealAndGoToTeamScore,
     nextQuestion,
     simulateFakeAnswer,
+    simulateFakeJoin,
     simulateMultipleFakeAnswers,
     resetGame,
     getLeaderboard,

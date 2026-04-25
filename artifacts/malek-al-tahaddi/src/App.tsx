@@ -15,10 +15,11 @@ import { ManageQuestionsScreen } from './pages/ManageQuestionsScreen';
 import { TikTokGuideScreen } from './pages/TikTokGuideScreen';
 import { TikFinityConnectScreen } from './pages/TikFinityConnectScreen';
 import { HistoryScreen } from './pages/HistoryScreen';
+import { TeamJoinScreen } from './pages/TeamJoinScreen';
 import type { CompetitionRecord, Player } from './types';
 import { saveRecord } from './utils/history';
 
-const IN_GAME_SCREENS = new Set(['question', 'team-score', 'final']);
+const IN_GAME_SCREENS = new Set(['question', 'team-score', 'final', 'team-join']);
 
 // ── Build competition record from current state ──
 function buildRecord(
@@ -235,12 +236,15 @@ export default function App() {
     floatingAnswers,
     settings, setSettings,
     startGame,
+    beginQuestions,
+    joinTeam,
     submitAnswer,
     revealAnswer,
     revealWithManualAnswer,
     revealAndGoToTeamScore,
     nextQuestion,
     simulateFakeAnswer,
+    simulateFakeJoin,
     simulateMultipleFakeAnswers,
     resetGame,
     getLeaderboard,
@@ -254,7 +258,11 @@ export default function App() {
     setActiveBank,
   } = useGame();
 
-  const tikfinity = useTikFinity(submitAnswer);
+  const tikfinity = useTikFinity(
+    submitAnswer,
+    screen === 'team-join' ? joinTeam : undefined,
+    { team1: settings.team1Name, team2: settings.team2Name },
+  );
 
   // Unlock Web Audio + Speech Synthesis on first user gesture (mobile fix)
   useEffect(() => setupAudioUnlock(), []);
@@ -410,6 +418,15 @@ export default function App() {
         />
       )}
 
+      {screen === 'team-join' && (
+        <TeamJoinScreen
+          settings={settings}
+          players={players}
+          onStart={beginQuestions}
+          onSimulateFake={simulateFakeJoin}
+        />
+      )}
+
       {screen === 'question' && currentQuestion && (
         <QuestionScreen
           question={currentQuestion}
@@ -460,7 +477,7 @@ export default function App() {
         />
       )}
 
-      {!['question', 'team-score', 'final'].includes(screen) && (
+      {!['question', 'team-score', 'final', 'team-join'].includes(screen) && (
         <div className="min-h-screen bg-electric flex items-center justify-center">
           <p className="text-white font-bold">جارٍ التحميل...</p>
         </div>

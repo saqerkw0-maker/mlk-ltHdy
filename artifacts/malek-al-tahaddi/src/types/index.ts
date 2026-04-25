@@ -77,7 +77,8 @@ export type GameScreen =
   | 'tiktok-guide'
   | 'tikfinity-connect'
   | 'history'
-  | 'admin-users';
+  | 'admin-users'
+  | 'team-join';
 
 export interface GameState {
   screen: GameScreen;
