@@ -37,6 +37,8 @@ export interface GameSettings {
   competitionName: string;
   soundEnabled: boolean;
   voiceStyle: 'default' | 'gulf-male' | 'gulf-energetic';
+  voiceSource: 'browser' | 'file' | 'recording';
+  customVoiceData: string;
   team1Name: string;
   team2Name: string;
   logoUrl: string;

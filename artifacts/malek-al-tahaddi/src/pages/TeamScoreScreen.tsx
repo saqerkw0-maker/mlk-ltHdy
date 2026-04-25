@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowLeft, Trophy, Zap, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 
@@ -330,15 +330,45 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
   const isTeams = settings.gameMode !== 'followers';
 
   // Voice announcement for fastest player
+  const customAudioRef = useRef<HTMLAudioElement | null>(null);
+
   useEffect(() => {
     if (!settings.soundEnabled) return;
     const fastest = getFastest(players);
     if (!fastest) return;
+
     const delay = setTimeout(() => {
-      announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
+      const voiceSource = settings.voiceSource ?? 'browser';
+      const customVoiceData = settings.customVoiceData ?? '';
+
+      if (voiceSource !== 'browser' && customVoiceData) {
+        // Play the custom audio clip first
+        const audio = new Audio(customVoiceData);
+        audio.volume = 1;
+        customAudioRef.current = audio;
+
+        audio.play().catch(() => {
+          // Fallback if audio fails to play
+          announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
+        });
+
+        // After the clip ends, say just the winner's name via browser TTS
+        audio.onended = () => {
+          setTimeout(() => {
+            announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
+          }, 150);
+        };
+      } else {
+        announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
+      }
     }, 700);
+
     return () => {
       clearTimeout(delay);
+      if (customAudioRef.current) {
+        customAudioRef.current.pause();
+        customAudioRef.current = null;
+      }
       try { window.speechSynthesis?.cancel(); } catch {}
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps

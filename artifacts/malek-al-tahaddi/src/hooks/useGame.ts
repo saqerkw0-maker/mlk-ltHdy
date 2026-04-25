@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   competitionName: 'ملك التحدي',
   soundEnabled: true,
   voiceStyle: 'gulf-energetic',
+  voiceSource: 'browser',
+  customVoiceData: '',
   team1Name: 'الفريق الأول',
   team2Name: 'الفريق الثاني',
   logoUrl: '',

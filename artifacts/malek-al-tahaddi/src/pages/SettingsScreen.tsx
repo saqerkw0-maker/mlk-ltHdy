@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Mic } from 'lucide-react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Mic, Play, Square, Trash2 } from 'lucide-react';
 import type { GameSettings } from '../types';
 
 interface Props {
@@ -30,19 +30,143 @@ function compressImage(dataUrl: string): Promise<string> {
   });
 }
 
+// ── Small helper: preview + clear buttons for custom voice ──
+function VoicePreviewActions({
+  isPlaying, onPreview, onClear,
+  extraLabel, onExtra,
+}: {
+  isPlaying: boolean;
+  onPreview: () => void;
+  onClear: () => void;
+  extraLabel?: string;
+  onExtra?: () => void;
+}) {
+  return (
+    <div className="flex gap-2">
+      <button
+        onClick={onPreview}
+        disabled={isPlaying}
+        className="flex-1 py-3 rounded-xl bg-purple-600/20 border border-purple-500/40 text-purple-300 font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+      >
+        <Play className="w-4 h-4" />
+        {isPlaying ? 'يتشغل...' : 'معاينة الصوت'}
+      </button>
+      {extraLabel && onExtra && (
+        <button
+          onClick={onExtra}
+          className="py-3 px-3 rounded-xl bg-card border border-border text-muted-foreground font-bold text-sm active:scale-95 transition-all"
+        >
+          {extraLabel}
+        </button>
+      )}
+      <button
+        onClick={onClear}
+        className="py-3 px-3 rounded-xl bg-red-600/10 border border-red-500/30 text-red-400 active:scale-95 transition-all"
+        title="حذف الصوت المخصص"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
 export function SettingsScreen({ settings, onSave, onBack }: Props) {
-  const logoFileRef = useRef<HTMLInputElement>(null);
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  const logoFileRef    = useRef<HTMLInputElement>(null);
+  const audioFileRef   = useRef<HTMLInputElement>(null);
+  const mediaRecRef    = useRef<MediaRecorder | null>(null);
+  const chunksRef      = useRef<Blob[]>([]);
+  const recTimerRef    = useRef<ReturnType<typeof setInterval> | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const settingsRef    = useRef(settings);
+  settingsRef.current  = settings;
 
   const [logoSuccess, setLogoSuccess] = useState(false);
   const [logoLoading, setLogoLoading] = useState(false);
   const [urlInput, setUrlInput] = useState(
     settings.logoUrl.startsWith('data:') ? '' : settings.logoUrl
   );
+  const [recState, setRecState] = useState<'idle' | 'recording' | 'done'>('idle');
+  const [recTime,  setRecTime]  = useState(0);
+  const [recError, setRecError] = useState('');
+  const [isPlaying, setIsPlaying] = useState(false);
 
   function handleChange<K extends keyof GameSettings>(key: K, value: GameSettings[K]) {
     onSave({ ...settingsRef.current, [key]: value });
+  }
+
+  // ── Custom voice: file upload ──
+  async function handleAudioFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert('حجم الملف يجب ألا يتجاوز 5 ميغابايت');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const data = ev.target?.result as string;
+      onSave({ ...settingsRef.current, customVoiceData: data, voiceSource: 'file' });
+    };
+    reader.readAsDataURL(file);
+    if (audioFileRef.current) audioFileRef.current.value = '';
+  }
+
+  // ── Custom voice: recording ──
+  async function startRecording() {
+    setRecError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunksRef.current = [];
+      mr.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      mr.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const data = ev.target?.result as string;
+          onSave({ ...settingsRef.current, customVoiceData: data, voiceSource: 'recording' });
+        };
+        reader.readAsDataURL(blob);
+        stream.getTracks().forEach(t => t.stop());
+      };
+      mr.start();
+      mediaRecRef.current = mr;
+      setRecState('recording');
+      setRecTime(0);
+      recTimerRef.current = setInterval(() => {
+        setRecTime(t => {
+          if (t >= 14) { stopRecording(); return 15; }
+          return t + 1;
+        });
+      }, 1000);
+    } catch {
+      setRecError('تعذّر الوصول إلى الميكروفون — تأكد من السماح للمتصفح باستخدامه');
+    }
+  }
+
+  function stopRecording() {
+    if (mediaRecRef.current?.state === 'recording') mediaRecRef.current.stop();
+    if (recTimerRef.current) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    setRecState('done');
+  }
+
+  function previewCustomVoice() {
+    if (!settingsRef.current.customVoiceData) return;
+    if (previewAudioRef.current) { previewAudioRef.current.pause(); previewAudioRef.current = null; }
+    const audio = new Audio(settingsRef.current.customVoiceData);
+    previewAudioRef.current = audio;
+    setIsPlaying(true);
+    audio.onended  = () => setIsPlaying(false);
+    audio.onerror  = () => setIsPlaying(false);
+    audio.play().catch(() => setIsPlaying(false));
+  }
+
+  function clearCustomVoice() {
+    if (previewAudioRef.current) { previewAudioRef.current.pause(); previewAudioRef.current = null; }
+    setIsPlaying(false);
+    setRecState('idle');
+    setRecTime(0);
+    onSave({ ...settingsRef.current, customVoiceData: '', voiceSource: 'browser' });
   }
 
   async function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -335,57 +459,164 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
             </button>
           </div>
 
-          {/* Voice style selector — only shown when sound is ON */}
+          {/* Voice source + style — only shown when sound is ON */}
           {settings.soundEnabled && (
-            <div>
-              <label className="flex items-center gap-2 text-sm font-bold text-muted-foreground mb-3">
-                <Mic className="w-4 h-4 text-purple-400" />
-                نمط صوت الإعلان
-              </label>
-              <div className="flex flex-col gap-2">
-                {[
-                  {
-                    key: 'default' as const,
-                    label: 'افتراضي',
-                    sub: '— "الأسرع في الإجابة هو [الاسم]"',
-                    emoji: '🔊',
-                  },
-                  {
-                    key: 'gulf-male' as const,
-                    label: 'خليجي رجالي',
-                    sub: '— نبرة هادئة وعميقة',
-                    emoji: '🎙️',
-                  },
-                  {
-                    key: 'gulf-energetic' as const,
-                    label: 'خليجي حماسي',
-                    sub: '— "يا جماعة! الأسرع هو [الاسم]! مبروك!"',
-                    emoji: '🔥',
-                  },
-                ].map(opt => (
-                  <button
-                    key={opt.key}
-                    onClick={() => handleChange('voiceStyle', opt.key)}
-                    className={`w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center gap-3 border-2 transition-all active:scale-95 text-right ${
-                      (settings.voiceStyle ?? 'gulf-energetic') === opt.key
-                        ? 'bg-purple-600/20 border-purple-400 text-purple-100'
-                        : 'bg-background border-border text-muted-foreground hover:border-purple-500/40'
-                    }`}
-                  >
-                    <span className="text-lg flex-shrink-0">{opt.emoji}</span>
-                    <span className="flex-1">
-                      <span className="block font-black">{opt.label}</span>
-                      <span className="block text-xs opacity-70 mt-0.5">{opt.sub}</span>
-                    </span>
-                    {(settings.voiceStyle ?? 'gulf-energetic') === opt.key && (
-                      <CheckCircle className="w-4 h-4 text-purple-400 flex-shrink-0" />
-                    )}
-                  </button>
-                ))}
+            <div className="flex flex-col gap-4">
+
+              {/* ① Source selector */}
+              <div>
+                <label className="flex items-center gap-2 text-sm font-bold text-muted-foreground mb-3">
+                  <Mic className="w-4 h-4 text-purple-400" />
+                  مصدر صوت الإعلان
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { key: 'browser'   as const, label: 'المتصفح', emoji: '🌐' },
+                    { key: 'file'      as const, label: 'ملف صوتي', emoji: '📁' },
+                    { key: 'recording' as const, label: 'تسجيل صوتي', emoji: '🎤' },
+                  ] as const).map(src => (
+                    <button
+                      key={src.key}
+                      onClick={() => handleChange('voiceSource', src.key)}
+                      className={`py-3 px-2 rounded-xl font-bold text-xs flex flex-col items-center gap-1.5 border-2 transition-all active:scale-95 ${
+                        (settings.voiceSource ?? 'browser') === src.key
+                          ? 'bg-purple-600/25 border-purple-400 text-purple-100'
+                          : 'bg-background border-border text-muted-foreground hover:border-purple-500/40'
+                      }`}
+                    >
+                      <span className="text-xl">{src.emoji}</span>
+                      <span>{src.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border mt-3">
-                <span className="text-yellow-400 font-bold">ملاحظة:</span> جودة الصوت وتوفر الأصوات العربية يعتمدان على الجهاز والمتصفح. الأصوات الخليجية تعمل بشكل أفضل على iOS وأجهزة Mac، وقد تختلف النتيجة على الأجهزة الأخرى.
-              </p>
+
+              {/* ② Browser: voice style selector */}
+              {(settings.voiceSource ?? 'browser') === 'browser' && (
+                <div className="flex flex-col gap-2">
+                  {([
+                    { key: 'default'        as const, label: 'افتراضي',        sub: '"الأسرع في الإجابة هو [الاسم]"',              emoji: '🔊' },
+                    { key: 'gulf-male'      as const, label: 'خليجي رجالي',    sub: 'نبرة هادئة وعميقة',                           emoji: '🎙️' },
+                    { key: 'gulf-energetic' as const, label: 'خليجي حماسي',    sub: '"يا جماعة! الأسرع هو [الاسم]! مبروك!"',       emoji: '🔥' },
+                  ] as const).map(opt => (
+                    <button
+                      key={opt.key}
+                      onClick={() => handleChange('voiceStyle', opt.key)}
+                      className={`w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center gap-3 border-2 transition-all active:scale-95 ${
+                        (settings.voiceStyle ?? 'gulf-energetic') === opt.key
+                          ? 'bg-purple-600/20 border-purple-400 text-purple-100'
+                          : 'bg-background border-border text-muted-foreground hover:border-purple-500/40'
+                      }`}
+                    >
+                      <span className="text-lg flex-shrink-0">{opt.emoji}</span>
+                      <span className="flex-1 text-right">
+                        <span className="block font-black">{opt.label}</span>
+                        <span className="block text-xs opacity-70 mt-0.5">{opt.sub}</span>
+                      </span>
+                      {(settings.voiceStyle ?? 'gulf-energetic') === opt.key && (
+                        <CheckCircle className="w-4 h-4 text-purple-400 flex-shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                  <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
+                    <span className="text-yellow-400 font-bold">ملاحظة:</span> جودة الصوت تعتمد على الجهاز. الأصوات الخليجية تعمل أفضل على iOS وأجهزة Mac.
+                  </p>
+                </div>
+              )}
+
+              {/* ③ File upload */}
+              {(settings.voiceSource ?? 'browser') === 'file' && (
+                <div className="flex flex-col gap-3">
+                  <button
+                    onClick={() => audioFileRef.current?.click()}
+                    className="w-full py-4 rounded-xl border-2 border-dashed border-purple-500/50 text-purple-300 font-bold text-sm flex items-center justify-center gap-2 hover:bg-purple-600/10 active:scale-95 transition-all"
+                  >
+                    <span className="text-xl">📁</span>
+                    {settings.customVoiceData && settings.voiceSource === 'file'
+                      ? 'استبدال الملف الصوتي'
+                      : 'رفع ملف صوتي (MP3, WAV, M4A…)'}
+                  </button>
+                  <input
+                    ref={audioFileRef}
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={handleAudioFile}
+                  />
+
+                  {settings.customVoiceData && settings.voiceSource === 'file' && (
+                    <VoicePreviewActions
+                      isPlaying={isPlaying}
+                      onPreview={previewCustomVoice}
+                      onClear={clearCustomVoice}
+                    />
+                  )}
+
+                  <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
+                    <span className="text-yellow-400 font-bold">تلميح:</span> سجّل جملة مثل <span className="text-white">"الأسرع في الإجابة هو"</span> ثم سيقول المتصفح اسم المشارك بعدها تلقائياً. الحد الأقصى 5 ميغابايت.
+                  </p>
+                </div>
+              )}
+
+              {/* ④ Recording */}
+              {(settings.voiceSource ?? 'browser') === 'recording' && (
+                <div className="flex flex-col gap-3">
+                  {recState === 'idle' && (
+                    <button
+                      onClick={startRecording}
+                      className="w-full py-4 rounded-xl bg-red-600/20 border-2 border-red-500/50 text-red-300 font-bold flex items-center justify-center gap-2 active:scale-95 transition-all hover:bg-red-600/30"
+                    >
+                      <Mic className="w-5 h-5" />
+                      ابدأ التسجيل
+                    </button>
+                  )}
+
+                  {recState === 'recording' && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center gap-3 bg-red-600/15 border-2 border-red-500/60 rounded-xl px-4 py-3">
+                        <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse flex-shrink-0" />
+                        <span className="text-red-300 font-black flex-1">جارٍ التسجيل...</span>
+                        <span className="text-red-400 font-black text-lg tabular-nums">{recTime}ث</span>
+                      </div>
+                      <button
+                        onClick={stopRecording}
+                        className="w-full py-3 rounded-xl bg-card border-2 border-red-500/40 text-red-400 font-bold flex items-center justify-center gap-2 active:scale-95 transition-all"
+                      >
+                        <Square className="w-4 h-4" />
+                        أوقف التسجيل
+                      </button>
+                    </div>
+                  )}
+
+                  {recState === 'done' && settings.customVoiceData && (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center gap-2 bg-emerald-500/15 border border-emerald-500/40 rounded-xl px-3 py-2.5">
+                        <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                        <span className="text-emerald-300 font-bold text-sm">تم حفظ التسجيل بنجاح</span>
+                        <span className="text-emerald-400/60 text-xs font-bold">({recTime}ث)</span>
+                      </div>
+                      <VoicePreviewActions
+                        isPlaying={isPlaying}
+                        onPreview={previewCustomVoice}
+                        onClear={clearCustomVoice}
+                        extraLabel="إعادة التسجيل"
+                        onExtra={() => { clearCustomVoice(); setRecState('idle'); }}
+                      />
+                    </div>
+                  )}
+
+                  {recError && (
+                    <p className="text-red-400 text-xs bg-red-500/10 border border-red-500/30 rounded-xl p-3">
+                      ⚠️ {recError}
+                    </p>
+                  )}
+
+                  <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
+                    <span className="text-yellow-400 font-bold">تلميح:</span> قل مثلاً <span className="text-white">"الأسرع في الإجابة هو"</span> ثم سيُكمل المتصفح باسم المشارك. مدة التسجيل حتى 15 ثانية.
+                  </p>
+                </div>
+              )}
+
             </div>
           )}
         </div>
