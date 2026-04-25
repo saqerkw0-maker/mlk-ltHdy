@@ -133,7 +133,7 @@ export function ManageQuestionsScreen({
     }
   }
 
-  const QuestionForm = () => (
+  function renderQuestionForm() { return (
     <div className="card-glow rounded-2xl p-4 flex flex-col gap-3 border-2 border-blue-500/30">
       <div>
         <label className="text-muted-foreground text-xs font-bold mb-1 block">نص السؤال</label>
@@ -157,8 +157,8 @@ export function ManageQuestionsScreen({
           </div>
         )}
         {form.imageUrl && (
-          <div className="rounded-xl overflow-hidden border border-emerald-500/30 bg-card">
-            <img src={form.imageUrl} alt="preview" className="w-full max-h-40 object-contain"
+          <div className="rounded-xl overflow-hidden border-2 border-emerald-500/40 bg-black/20">
+            <img src={form.imageUrl} alt="preview" className="w-full max-h-56 object-contain"
               onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }} />
           </div>
         )}
@@ -209,7 +209,7 @@ export function ManageQuestionsScreen({
         </button>
       </div>
     </div>
-  );
+  ); }
 
   if (view === 'bank-list') {
     return (
@@ -404,13 +404,13 @@ export function ManageQuestionsScreen({
           </button>
         )}
 
-        {showAddForm && <QuestionForm />}
+        {showAddForm && renderQuestionForm()}
 
         <div className="flex flex-col gap-2">
           {bankQuestions.map((q, i) => (
             <div key={q.id}>
               {editingId === q.id ? (
-                <QuestionForm />
+                renderQuestionForm()
               ) : (
                 <div className="card-glow rounded-xl overflow-hidden">
                   <button

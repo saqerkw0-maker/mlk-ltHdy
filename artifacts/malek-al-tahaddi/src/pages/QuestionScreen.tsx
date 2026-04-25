@@ -278,8 +278,8 @@ export function QuestionScreen({
 
         {/* Question image */}
         {question.imageUrl && (
-          <div className="rounded-2xl overflow-hidden border border-border bg-card">
-            <img src={question.imageUrl} alt="question" className="w-full max-h-44 object-contain"
+          <div className="rounded-2xl overflow-hidden border-2 border-white/10 bg-black/30 shadow-lg">
+            <img src={question.imageUrl} alt="question" className="w-full max-h-72 object-contain"
               onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }} />
           </div>
         )}
