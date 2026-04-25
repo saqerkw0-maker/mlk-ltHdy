@@ -98,6 +98,8 @@ export function useGame() {
   activeQuestionsRef.current = activeQuestions;
   const currentIndexRef = useRef(currentQuestionIndex);
   currentIndexRef.current = currentQuestionIndex;
+  // Prevent double score calculation (timer expiry + auto-advance both calling calcScores)
+  const scoresCalcIndexRef = useRef(-1);
 
   useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]);
   useEffect(() => { saveBanks(questionBanks); }, [questionBanks]);
@@ -280,18 +282,26 @@ export function useGame() {
   }
 
   const revealAnswer = useCallback(() => {
-    const currentQ = activeQuestionsRef.current[currentIndexRef.current];
+    const idx = currentIndexRef.current;
+    const currentQ = activeQuestionsRef.current[idx];
     if (!currentQ) return;
     setShowingResult(true);
-    const snap = new Map(answersRef.current);
-    setPlayers(prev => calcScores(currentQ, snap, prev));
+    if (scoresCalcIndexRef.current !== idx) {
+      scoresCalcIndexRef.current = idx;
+      const snap = new Map(answersRef.current);
+      setPlayers(prev => calcScores(currentQ, snap, prev));
+    }
   }, []);
 
   const revealAndGoToTeamScore = useCallback(() => {
-    const currentQ = activeQuestionsRef.current[currentIndexRef.current];
+    const idx = currentIndexRef.current;
+    const currentQ = activeQuestionsRef.current[idx];
     if (!currentQ) return;
-    const snap = new Map(answersRef.current);
-    setPlayers(prev => calcScores(currentQ, snap, prev));
+    if (scoresCalcIndexRef.current !== idx) {
+      scoresCalcIndexRef.current = idx;
+      const snap = new Map(answersRef.current);
+      setPlayers(prev => calcScores(currentQ, snap, prev));
+    }
     setShowingResult(false);
     setScreen('team-score');
   }, []);

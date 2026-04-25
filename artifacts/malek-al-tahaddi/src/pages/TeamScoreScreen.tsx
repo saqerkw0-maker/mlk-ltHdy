@@ -1,4 +1,4 @@
-import { Trophy, ArrowLeft, Flame, TrendingUp, Target } from 'lucide-react';
+import { Trophy, ArrowLeft, Flame, Target, Users } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 
 interface Props {
@@ -70,8 +70,16 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
 
       <div className="w-full max-w-md relative z-10 flex flex-col gap-4 pt-4">
         {/* Header */}
-        <div className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-1">
+        <div className="text-center flex flex-col items-center gap-2">
+          {settings.logoVisible && settings.logoUrl && (
+            <img
+              src={settings.logoUrl}
+              alt="logo"
+              className="w-16 h-16 rounded-2xl object-contain bg-card/50 border border-border/50"
+              onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+            />
+          )}
+          <div className="flex items-center justify-center gap-2">
             <Trophy className="w-5 h-5 text-yellow-400" />
             <span className="text-yellow-400 font-black text-lg">نتيجة الجولة</span>
             <Trophy className="w-5 h-5 text-yellow-400" />

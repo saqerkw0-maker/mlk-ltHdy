@@ -21,6 +21,7 @@ interface Props {
 }
 
 const LOCAL_PLAYER_NAME = 'أنا (المضيف)';
+const AUTO_ADVANCE_SEC = 4;
 
 const OPTION_COLORS = {
   A: { base: 'border-blue-600/30 bg-blue-600/10', letter: 'bg-blue-600/20 text-blue-300' },
@@ -36,7 +37,7 @@ export function QuestionScreen({
 }: Props) {
   const { play } = useSound(settings.soundEnabled);
   const [timeLeft, setTimeLeft] = useState(settings.questionDuration);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasRevealedRef = useRef(false);
   const lastTickRef = useRef(-1);
   const soundPlayedRef = useRef(false);
@@ -45,40 +46,70 @@ export function QuestionScreen({
   const showResult = localAnswered !== null || showingResult;
   const isLast = questionIndex + 1 >= totalQuestions;
 
-  // Reset on new question
+  // ── Auto-advance countdown ──
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const hasAutoStartedRef = useRef(false);
+  const onGoToTeamScoreRef = useRef(onGoToTeamScore);
+  onGoToTeamScoreRef.current = onGoToTeamScore;
+
+  // Reset everything on new question
   useEffect(() => {
     setTimeLeft(settings.questionDuration);
     hasRevealedRef.current = false;
     lastTickRef.current = -1;
     soundPlayedRef.current = false;
+    hasAutoStartedRef.current = false;
     setLocalAnswered(null);
+    setCountdown(null);
+    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
     play('start');
   }, [question.id, settings.questionDuration]);
 
-  // Timer
+  // Timer for question duration
   useEffect(() => {
     if (showResult) {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      if (timerRef.current) clearInterval(timerRef.current);
       return;
     }
-    intervalRef.current = setInterval(() => {
+    timerRef.current = setInterval(() => {
       const elapsed = (Date.now() - questionStartTime) / 1000;
       const remaining = Math.max(0, settings.questionDuration - elapsed);
       const rounded = Math.ceil(remaining);
       setTimeLeft(rounded);
-
       if (rounded <= 5 && rounded > 0 && rounded !== lastTickRef.current) {
         play('countdown');
         lastTickRef.current = rounded;
       }
-
       if (remaining <= 0 && !hasRevealedRef.current) {
         hasRevealedRef.current = true;
         onReveal();
       }
     }, 100);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [showResult, questionStartTime, settings.questionDuration, onReveal, play]);
+
+  // Auto-advance to team score when result shown
+  useEffect(() => {
+    if (!showResult || hasAutoStartedRef.current) return;
+    hasAutoStartedRef.current = true;
+    setCountdown(AUTO_ADVANCE_SEC);
+    let c = AUTO_ADVANCE_SEC;
+    countdownRef.current = setInterval(() => {
+      c--;
+      if (c <= 0) {
+        clearInterval(countdownRef.current!);
+        countdownRef.current = null;
+        setCountdown(null);
+        onGoToTeamScoreRef.current();
+      } else {
+        setCountdown(c);
+      }
+    }, 1000);
+    return () => {
+      if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
+    };
+  }, [showResult]);
 
   function handleSelectAnswer(key: 'A' | 'B' | 'C' | 'D') {
     if (localAnswered !== null || showingResult) return;
@@ -88,6 +119,12 @@ export function QuestionScreen({
       soundPlayedRef.current = true;
       play(key === question.correct ? 'correct' : 'wrong');
     }
+  }
+
+  function handleManualAdvance() {
+    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
+    setCountdown(null);
+    onGoToTeamScore();
   }
 
   // Counts
@@ -127,21 +164,21 @@ export function QuestionScreen({
     <div className="min-h-screen bg-electric flex flex-col relative overflow-hidden">
       <div className="w-full max-w-md mx-auto flex flex-col gap-3 p-4 pb-6 relative z-10">
 
-        {/* ── Row 1: Logo + Timer ── */}
+        {/* ── Row 1: Logo + Counter + Timer ── */}
         <div className="flex items-center justify-between pt-2">
           {settings.logoVisible && settings.logoUrl ? (
             <img
               src={settings.logoUrl}
               alt="logo"
-              className="w-10 h-10 rounded-xl object-contain bg-card border border-border flex-shrink-0"
+              className="w-12 h-12 rounded-xl object-contain bg-card/50 border border-border/50 flex-shrink-0"
               onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
             />
           ) : (
-            <div className="w-10 flex-shrink-0" />
+            <div className="w-12 flex-shrink-0" />
           )}
 
           <span className="text-muted-foreground text-sm font-bold">
-            السؤال {questionIndex + 1} / {totalQuestions}
+            {questionIndex + 1} / {totalQuestions}
           </span>
 
           <div className={`text-4xl font-black min-w-[3.5rem] text-left leading-none ${
@@ -151,42 +188,27 @@ export function QuestionScreen({
           </div>
         </div>
 
-        {/* ── Row 2: TEAM SCOREBOARD — large & prominent ── */}
+        {/* ── Team Scoreboard ── */}
         <div className="grid grid-cols-2 gap-2">
-          {/* Team 1 */}
           <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
-            t1Score > t2Score
-              ? 'border-blue-400 bg-blue-600/30 shadow-lg shadow-blue-500/20'
-              : 'border-blue-500/40 bg-blue-600/15'
+            t1Score > t2Score ? 'border-blue-400 bg-blue-600/30 shadow-lg shadow-blue-500/20' : 'border-blue-500/40 bg-blue-600/15'
           }`}>
-            {t1Score > t2Score && (
-              <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>
-            )}
-            <p className="text-blue-100 font-black text-sm leading-tight text-center w-full truncate px-1">
-              {settings.team1Name}
-            </p>
+            {t1Score > t2Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
+            <p className="text-blue-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team1Name}</p>
             <p className="text-white font-black text-5xl leading-none">{t1Score}</p>
             <p className="text-blue-300/60 text-xs font-bold">نقطة</p>
           </div>
-
-          {/* Team 2 */}
           <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
-            t2Score > t1Score
-              ? 'border-purple-400 bg-purple-600/30 shadow-lg shadow-purple-500/20'
-              : 'border-purple-500/40 bg-purple-600/15'
+            t2Score > t1Score ? 'border-purple-400 bg-purple-600/30 shadow-lg shadow-purple-500/20' : 'border-purple-500/40 bg-purple-600/15'
           }`}>
-            {t2Score > t1Score && (
-              <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>
-            )}
-            <p className="text-purple-100 font-black text-sm leading-tight text-center w-full truncate px-1">
-              {settings.team2Name}
-            </p>
+            {t2Score > t1Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
+            <p className="text-purple-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team2Name}</p>
             <p className="text-white font-black text-5xl leading-none">{t2Score}</p>
             <p className="text-purple-300/60 text-xs font-bold">نقطة</p>
           </div>
         </div>
 
-        {/* ── Row 3: Timer bar + answers count ── */}
+        {/* ── Timer bar ── */}
         <div className="flex flex-col gap-1">
           <div className="w-full h-2.5 bg-card rounded-full overflow-hidden border border-border">
             <div
@@ -196,19 +218,17 @@ export function QuestionScreen({
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground/70 font-bold px-0.5">
             <span>{totalAnswers} إجابة</span>
-            {showResult && <span className="text-muted-foreground">انتهى الوقت</span>}
+            {showResult && countdown !== null && (
+              <span className="text-muted-foreground">ينتقل خلال {countdown} ثوانٍ...</span>
+            )}
           </div>
         </div>
 
         {/* ── Question image ── */}
         {question.imageUrl && (
           <div className="rounded-2xl overflow-hidden border border-border bg-card">
-            <img
-              src={question.imageUrl}
-              alt="question"
-              className="w-full max-h-44 object-contain"
-              onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
-            />
+            <img src={question.imageUrl} alt="question" className="w-full max-h-44 object-contain"
+              onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }} />
           </div>
         )}
 
@@ -244,19 +264,12 @@ export function QuestionScreen({
         {/* ── Options ── */}
         <div className="grid grid-cols-1 gap-2.5">
           {(['A', 'B', 'C', 'D'] as const).map(key => (
-            <button
-              key={key}
-              onClick={() => handleSelectAnswer(key)}
-              disabled={showResult}
-              data-testid={`option-btn-${key}`}
-              className={`w-full text-right ${getOptionStyle(key)}`}
-            >
+            <button key={key} onClick={() => handleSelectAnswer(key)} disabled={showResult}
+              className={`w-full text-right ${getOptionStyle(key)}`}>
               <div className="flex items-center gap-3">
                 <span className={getLetterStyle(key)}>{key}</span>
                 <span className="text-white font-bold text-base flex-1 leading-tight">{question.options[key]}</span>
-                {showResult && (
-                  <span className="text-muted-foreground text-sm font-bold flex-shrink-0">{answerCount[key]}</span>
-                )}
+                {showResult && <span className="text-muted-foreground text-sm font-bold flex-shrink-0">{answerCount[key]}</span>}
                 {showResult && key === question.correct && <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />}
                 {showResult && key === localAnswered && key !== question.correct && <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />}
               </div>
@@ -267,36 +280,40 @@ export function QuestionScreen({
         {/* ── Host controls (before answer) ── */}
         {!showResult && (
           <div className="grid grid-cols-3 gap-2">
-            <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">
-              إجابة وهمية
-            </button>
-            <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">
-              إجابات متعددة
-            </button>
-            <button onClick={onReveal} className="py-3 rounded-xl bg-blue-600/20 border border-blue-500/50 text-blue-300 text-xs font-bold hover:bg-blue-600/30 active:scale-95">
-              كشف الإجابة
-            </button>
+            <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابة وهمية</button>
+            <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابات متعددة</button>
+            <button onClick={onReveal} className="py-3 rounded-xl bg-blue-600/20 border border-blue-500/50 text-blue-300 text-xs font-bold hover:bg-blue-600/30 active:scale-95">كشف الإجابة</button>
           </div>
         )}
 
-        {/* ── Next button (after result) ── */}
+        {/* ── Auto-advance button (after result) ── */}
         {showResult && (
           <div className="flex flex-col gap-2 mt-1">
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">
-                إجابة وهمية
-              </button>
-              <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">
-                إجابات متعددة
-              </button>
+              <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابة وهمية</button>
+              <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابات متعددة</button>
             </div>
+
+            {/* Countdown progress bar */}
+            {countdown !== null && (
+              <div className="w-full h-1.5 bg-card rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-blue-500 rounded-full transition-all duration-1000"
+                  style={{ width: `${(countdown / AUTO_ADVANCE_SEC) * 100}%` }}
+                />
+              </div>
+            )}
+
             <button
-              onClick={onGoToTeamScore}
+              onClick={handleManualAdvance}
               data-testid="button-go-to-team-score"
               className="w-full py-5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white text-xl font-black flex items-center justify-center gap-3 active:scale-[0.97] shadow-lg pulse-blue"
             >
               <ArrowLeft className="w-6 h-6" />
               {isLast ? 'عرض نتيجة الفريقين' : 'التالي — نتيجة الفريقين'}
+              {countdown !== null && countdown > 0 && (
+                <span className="text-base font-bold opacity-75 bg-white/15 rounded-lg px-2 py-0.5">{countdown}</span>
+              )}
             </button>
           </div>
         )}
@@ -305,12 +322,8 @@ export function QuestionScreen({
       {/* Floating answers feed */}
       <div className="fixed bottom-6 left-4 flex flex-col gap-1.5 pointer-events-none z-20" style={{ direction: 'ltr' }}>
         {floatingAnswers.slice(-5).map(fa => (
-          <div
-            key={fa.id}
-            className={`float-up-anim flex items-center gap-2 text-white text-sm font-bold px-3 py-1.5 rounded-full shadow-lg ${
-              fa.team === 1 ? 'bg-blue-600/90' : 'bg-purple-600/90'
-            }`}
-          >
+          <div key={fa.id}
+            className={`float-up-anim flex items-center gap-2 text-white text-sm font-bold px-3 py-1.5 rounded-full shadow-lg ${fa.team === 1 ? 'bg-blue-600/90' : 'bg-purple-600/90'}`}>
             <span className="max-w-[100px] truncate">{fa.name}</span>
             <span className="bg-white text-gray-800 rounded-md px-1.5 font-black">{fa.answer}</span>
           </div>
