@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle } from 'lucide-react';
 import type { GameSettings } from '../types';
 
 interface Props {
@@ -10,9 +10,17 @@ interface Props {
 
 export function SettingsScreen({ settings, onSave, onBack }: Props) {
   const logoFileRef = useRef<HTMLInputElement>(null);
+  // Always-fresh ref for async callbacks
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const [logoSuccess, setLogoSuccess] = useState(false);
+  const [urlInput, setUrlInput] = useState(
+    settings.logoUrl.startsWith('data:') ? '' : settings.logoUrl
+  );
 
   function handleChange<K extends keyof GameSettings>(key: K, value: GameSettings[K]) {
-    onSave({ ...settings, [key]: value });
+    onSave({ ...settingsRef.current, [key]: value });
   }
 
   function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -21,10 +29,27 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
     const reader = new FileReader();
     reader.onload = ev => {
       const result = ev.target?.result as string;
-      onSave({ ...settings, logoUrl: result });
+      // Use settingsRef.current to avoid stale closure
+      onSave({ ...settingsRef.current, logoUrl: result });
+      setLogoSuccess(true);
+      setUrlInput('');
+      setTimeout(() => setLogoSuccess(false), 3000);
+      // Reset file input so same file can be re-selected
+      if (logoFileRef.current) logoFileRef.current.value = '';
     };
     reader.readAsDataURL(file);
   }
+
+  function handleUrlChange(val: string) {
+    setUrlInput(val);
+    // Only save URL if it's actually a URL (not data:)
+    if (!val.startsWith('data:')) {
+      onSave({ ...settingsRef.current, logoUrl: val });
+    }
+  }
+
+  const hasUploadedLogo = settings.logoUrl.startsWith('data:');
+  const hasUrlLogo = settings.logoUrl && !settings.logoUrl.startsWith('data:');
 
   const durationOptions = [10, 15, 20, 30, 45, 60];
   const questionCountOptions = [5, 10, 15, 20];
@@ -64,18 +89,29 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
             <span className="text-sm font-bold text-muted-foreground">لوقو المسابقة</span>
           </div>
 
+          {/* Success message */}
+          {logoSuccess && (
+            <div className="flex items-center gap-2 bg-emerald-500/20 border border-emerald-500/40 rounded-xl px-4 py-3">
+              <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+              <p className="text-emerald-300 font-bold text-sm">تم رفع اللوقو بنجاح!</p>
+            </div>
+          )}
+
           {/* Preview */}
           {settings.logoUrl && (
-            <div className="flex items-center gap-4 p-3 bg-background rounded-xl border border-border">
+            <div className="flex items-center gap-4 p-3 bg-background rounded-xl border border-emerald-500/30">
               <img
                 src={settings.logoUrl}
                 alt="logo preview"
-                className="w-16 h-16 rounded-xl object-contain bg-card"
+                className="w-16 h-16 rounded-xl object-contain bg-card border border-border"
                 onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
               />
               <div className="flex-1">
-                <p className="text-white text-sm font-bold">اللوقو الحالي</p>
-                <p className="text-muted-foreground text-xs mt-0.5">يظهر في الشاشة الرئيسية وشاشة الأسئلة</p>
+                <p className="text-white text-sm font-bold flex items-center gap-1">
+                  <CheckCircle className="w-4 h-4 text-emerald-400" />
+                  {hasUploadedLogo ? 'صورة مرفوعة من الجهاز' : 'اللوقو من الرابط'}
+                </p>
+                <p className="text-muted-foreground text-xs mt-0.5">يظهر في الشاشات أثناء المسابقة</p>
               </div>
             </div>
           )}
@@ -83,9 +119,9 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           {/* Upload from device */}
           <button
             onClick={() => logoFileRef.current?.click()}
-            className="w-full py-3 rounded-xl border-2 border-dashed border-blue-500/40 text-blue-400 font-bold text-sm flex items-center justify-center gap-2 hover:bg-blue-600/10 transition-all active:scale-95"
+            className="w-full py-4 rounded-xl border-2 border-dashed border-blue-500/50 text-blue-300 font-bold text-sm flex items-center justify-center gap-2 hover:bg-blue-600/10 active:scale-95 transition-all"
           >
-            <ImageIcon className="w-4 h-4" />
+            <ImageIcon className="w-5 h-5" />
             رفع لوقو من الجهاز
           </button>
           <input
@@ -96,26 +132,28 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
             onChange={handleLogoFile}
           />
 
-          {/* URL input */}
-          <div>
-            <label className="text-xs text-muted-foreground font-bold mb-1.5 block">أو أدخل رابط اللوقو</label>
-            <input
-              type="url"
-              value={settings.logoUrl.startsWith('data:') ? '' : settings.logoUrl}
-              onChange={e => handleChange('logoUrl', e.target.value)}
-              className="w-full bg-background border border-input rounded-xl px-3 py-2.5 text-white text-sm font-bold text-left dir-ltr focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="https://example.com/logo.png"
-              dir="ltr"
-            />
-          </div>
+          {/* URL input — only when no uploaded logo */}
+          {!hasUploadedLogo && (
+            <div>
+              <label className="text-xs text-muted-foreground font-bold mb-1.5 block">أو أدخل رابط اللوقو</label>
+              <input
+                type="url"
+                value={urlInput}
+                onChange={e => handleUrlChange(e.target.value)}
+                className="w-full bg-background border border-input rounded-xl px-3 py-2.5 text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="https://example.com/logo.png"
+                dir="ltr"
+              />
+            </div>
+          )}
 
           {/* Clear logo */}
           {settings.logoUrl && (
             <button
-              onClick={() => handleChange('logoUrl', '')}
-              className="text-red-400 text-xs font-bold hover:text-red-300 transition-colors"
+              onClick={() => { handleChange('logoUrl', ''); setUrlInput(''); }}
+              className="text-red-400 text-xs font-bold hover:text-red-300 transition-colors text-right"
             >
-              حذف اللوقو
+              ✕ حذف اللوقو
             </button>
           )}
 
@@ -129,7 +167,7 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
             }`}
           >
             {settings.logoVisible
-              ? <><Eye className="w-4 h-4" /> إظهار اللوقو</>
+              ? <><Eye className="w-4 h-4" /> إظهار اللوقو في الشاشات</>
               : <><EyeOff className="w-4 h-4" /> إخفاء اللوقو</>
             }
           </button>
@@ -143,35 +181,35 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           </div>
 
           <div>
-            <label className="text-xs text-muted-foreground font-bold mb-1.5 block flex items-center gap-1">
-              <span className="w-3 h-3 rounded-full bg-blue-500 inline-block" /> الفريق الأول
+            <label className="text-xs text-muted-foreground font-bold mb-1.5 block">
+              🔵 الفريق الأول
             </label>
             <input
               type="text"
               value={settings.team1Name}
               onChange={e => handleChange('team1Name', e.target.value)}
               data-testid="input-team1-name"
-              className="w-full bg-background border border-input rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full bg-background border border-blue-500/40 rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
               placeholder="الفريق الأول..."
             />
           </div>
 
           <div>
-            <label className="text-xs text-muted-foreground font-bold mb-1.5 block flex items-center gap-1">
-              <span className="w-3 h-3 rounded-full bg-purple-500 inline-block" /> الفريق الثاني
+            <label className="text-xs text-muted-foreground font-bold mb-1.5 block">
+              🟣 الفريق الثاني
             </label>
             <input
               type="text"
               value={settings.team2Name}
               onChange={e => handleChange('team2Name', e.target.value)}
               data-testid="input-team2-name"
-              className="w-full bg-background border border-input rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full bg-background border border-purple-500/40 rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
               placeholder="الفريق الثاني..."
             />
           </div>
 
           <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
-            يتم توزيع اللاعبين تلقائياً على الفريقين بالتساوي. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال وفي النهاية.
+            يتم توزيع اللاعبين تلقائياً على الفريقين بالتساوي. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال.
           </p>
         </div>
 

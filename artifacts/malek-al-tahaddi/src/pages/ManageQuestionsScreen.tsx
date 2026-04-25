@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { ArrowRight, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp, ImageIcon, Link } from 'lucide-react';
+import { ArrowRight, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp, ImageIcon, Link, CheckCircle } from 'lucide-react';
 import type { Question } from '../types';
 
 interface Props {
@@ -24,7 +24,10 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
   const [form, setForm] = useState({ ...EMPTY_FORM, options: { ...EMPTY_FORM.options } });
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [imageMode, setImageMode] = useState<'url' | 'upload'>('url');
+  const [imageSuccess, setImageSuccess] = useState(false);
   const imageFileRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef(form);
+  formRef.current = form;
 
   function handleSave() {
     if (!form.text.trim() || !form.options.A || !form.options.B || !form.options.C || !form.options.D) return;
@@ -61,7 +64,11 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
     if (!file) return;
     const reader = new FileReader();
     reader.onload = ev => {
-      setForm(f => ({ ...f, imageUrl: ev.target?.result as string }));
+      const result = ev.target?.result as string;
+      setForm(f => ({ ...f, imageUrl: result }));
+      setImageSuccess(true);
+      setTimeout(() => setImageSuccess(false), 3000);
+      if (imageFileRef.current) imageFileRef.current.value = '';
     };
     reader.readAsDataURL(file);
   }
@@ -88,8 +95,15 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
           صورة السؤال (اختياري)
         </label>
 
+        {imageSuccess && (
+          <div className="flex items-center gap-2 bg-emerald-500/20 border border-emerald-500/40 rounded-xl px-3 py-2.5">
+            <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <p className="text-emerald-300 font-bold text-sm">تم رفع صورة السؤال بنجاح!</p>
+          </div>
+        )}
+
         {form.imageUrl && (
-          <div className="rounded-xl overflow-hidden border border-border bg-card">
+          <div className="rounded-xl overflow-hidden border border-emerald-500/30 bg-card">
             <img
               src={form.imageUrl}
               alt="preview"

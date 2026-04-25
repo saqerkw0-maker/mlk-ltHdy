@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import type { Question, Player, GameSettings, GameScreen, AnswerSubmission } from '../types';
 import { defaultQuestions } from '../data/defaultQuestions';
 
@@ -24,9 +24,37 @@ const DEFAULT_SETTINGS: GameSettings = {
   logoVisible: true,
 };
 
+const LS_SETTINGS_KEY = 'mtc-settings-v1';
+const LS_QUESTIONS_KEY = 'mtc-questions-v1';
+
+function loadPersistedSettings(): GameSettings {
+  try {
+    const raw = localStorage.getItem(LS_SETTINGS_KEY);
+    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch {}
+  return DEFAULT_SETTINGS;
+}
+
+function loadPersistedQuestions(): Question[] {
+  try {
+    const raw = localStorage.getItem(LS_QUESTIONS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {}
+  return defaultQuestions;
+}
+
+function saveToLS(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 export function useGame() {
-  const [questions, setQuestions] = useState<Question[]>(defaultQuestions);
-  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [questions, setQuestionsState] = useState<Question[]>(loadPersistedQuestions);
+  const [settings, setSettingsState] = useState<GameSettings>(loadPersistedSettings);
   const [screen, setScreen] = useState<GameScreen>('home');
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [players, setPlayers] = useState<Map<string, Player>>(new Map());
@@ -42,6 +70,24 @@ export function useGame() {
   activeQuestionsRef.current = activeQuestions;
   const currentIndexRef = useRef(currentQuestionIndex);
   currentIndexRef.current = currentQuestionIndex;
+
+  // Persist settings and questions whenever they change
+  useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]);
+  useEffect(() => { saveToLS(LS_QUESTIONS_KEY, questions); }, [questions]);
+
+  // Stable wrappers that persist to localStorage
+  const setSettings = useCallback((s: GameSettings) => {
+    setSettingsState(s);
+    saveToLS(LS_SETTINGS_KEY, s);
+  }, []);
+
+  const setQuestions = useCallback((updater: Question[] | ((prev: Question[]) => Question[])) => {
+    setQuestionsState(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      saveToLS(LS_QUESTIONS_KEY, next);
+      return next;
+    });
+  }, []);
 
   // Team counter for balancing
   const teamCounterRef = useRef<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
