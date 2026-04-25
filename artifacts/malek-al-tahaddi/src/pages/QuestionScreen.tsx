@@ -152,24 +152,23 @@ export function QuestionScreen({
 
   function getOptionStyle(key: 'A' | 'B' | 'C' | 'D') {
     if (showResult) {
-      if (key === effectiveCorrect) return 'border-2 border-emerald-400 bg-emerald-500/15 rounded-2xl p-4';
+      if (key === effectiveCorrect) return 'border-2 border-emerald-400 bg-emerald-500/15 rounded-xl p-3';
       if (!isGroupTurn && key === localAnswered && key !== effectiveCorrect)
-        return 'border-2 border-red-500 bg-red-500/10 rounded-2xl p-4 opacity-80';
-      return 'border-2 border-border/20 bg-card/20 rounded-2xl p-4 opacity-35';
+        return 'border-2 border-red-500 bg-red-500/10 rounded-xl p-3 opacity-80';
+      return 'border-2 border-border/20 bg-card/20 rounded-xl p-3 opacity-35';
     }
     if (isGroupTurn) {
-      // Tappable options for admin to pick correct answer
-      return `border-2 ${OPTION_COLORS[key].base} rounded-2xl p-4 active:scale-[0.98] cursor-pointer hover:brightness-125 transition-all`;
+      return `border-2 ${OPTION_COLORS[key].base} rounded-xl p-3 active:scale-[0.98] cursor-pointer hover:brightness-125 transition-all`;
     }
-    return `border-2 ${OPTION_COLORS[key].base} rounded-2xl p-4 active:scale-[0.98] cursor-pointer hover:brightness-110 transition-all`;
+    return `border-2 ${OPTION_COLORS[key].base} rounded-xl p-3 active:scale-[0.98] cursor-pointer hover:brightness-110 transition-all`;
   }
 
   function getLetterStyle(key: 'A' | 'B' | 'C' | 'D') {
     if (showResult && key === effectiveCorrect)
-      return 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg bg-emerald-500 text-white';
+      return 'w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm bg-emerald-500 text-white';
     if (!isGroupTurn && showResult && key === localAnswered && key !== effectiveCorrect)
-      return 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg bg-red-500 text-white';
-    return `w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg ${OPTION_COLORS[key].letter}`;
+      return 'w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm bg-red-500 text-white';
+    return `w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm ${OPTION_COLORS[key].letter}`;
   }
 
   const turnTeamName = activeTurnTeam === 1 ? settings.team1Name : settings.team2Name;
@@ -325,18 +324,20 @@ export function QuestionScreen({
           </div>
         )}
 
-        {/* Options */}
-        <div className="grid grid-cols-1 gap-2.5">
+        {/* Options — 2×2 grid */}
+        <div className="grid grid-cols-2 gap-2">
           {(['A', 'B', 'C', 'D'] as const).map(key => (
             <button key={key} onClick={() => handleOptionClick(key)}
               disabled={showResult && !isGroupTurn}
               className={`w-full text-right ${getOptionStyle(key)}`}>
-              <div className="flex items-center gap-3">
-                <span className={getLetterStyle(key)}>{key}</span>
-                <span className="text-white font-bold text-base flex-1 leading-tight">{question.options[key]}</span>
-                {showResult && <span className="text-muted-foreground text-sm font-bold flex-shrink-0">{answerCount[key]}</span>}
-                {showResult && key === effectiveCorrect && <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />}
-                {showResult && !isGroupTurn && key === localAnswered && key !== effectiveCorrect && <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />}
+              <div className="flex flex-col gap-1.5 h-full">
+                <div className="flex items-center justify-between gap-1">
+                  <span className={getLetterStyle(key)}>{key}</span>
+                  {showResult && <span className="text-muted-foreground text-xs font-bold flex-shrink-0">{answerCount[key]}</span>}
+                  {showResult && key === effectiveCorrect && <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
+                  {showResult && !isGroupTurn && key === localAnswered && key !== effectiveCorrect && <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
+                </div>
+                <span className="text-white font-bold text-sm leading-tight">{question.options[key]}</span>
               </div>
             </button>
           ))}
