@@ -11,12 +11,14 @@ interface Props {
   players: Map<string, Player>;
   answers: Map<string, { answer: string; answeredAt: number }>;
   showingResult: boolean;
+  manualCorrectAnswer: string | null;
   questionStartTime: number;
   settings: GameSettings;
   floatingAnswers: { id: string; name: string; answer: string; team: 1 | 2 }[];
   activeTurnTeam: 1 | 2;
   onReveal: () => void;
-  onGoToTeamScore: () => void;
+  onNextDirect: () => void;
+  onAdminSelectAnswer: (answer: string) => void;
   onSimulateFake: () => void;
   onSimulateMultiple: () => void;
   onSubmitAnswer: (playerName: string, answer: 'A' | 'B' | 'C' | 'D') => void;
@@ -33,8 +35,8 @@ const OPTION_COLORS = {
 
 export function QuestionScreen({
   question, questionIndex, totalQuestions, players, answers,
-  showingResult, questionStartTime, settings, floatingAnswers, activeTurnTeam,
-  onReveal, onGoToTeamScore, onSimulateFake, onSimulateMultiple, onSubmitAnswer,
+  showingResult, manualCorrectAnswer, questionStartTime, settings, floatingAnswers, activeTurnTeam,
+  onReveal, onNextDirect, onAdminSelectAnswer, onSimulateFake, onSimulateMultiple, onSubmitAnswer,
 }: Props) {
   const { play } = useSound(settings);
   const [timeLeft, setTimeLeft] = useState(settings.questionDuration);
@@ -44,9 +46,13 @@ export function QuestionScreen({
   const soundPlayedRef = useRef(false);
 
   const [localAnswered, setLocalAnswered] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
+  const isGroupTurn = settings.gameMode === 'group-turn';
   const showResult = localAnswered !== null || showingResult;
   const isLast = questionIndex + 1 >= totalQuestions;
   const isFollowers = settings.gameMode === 'followers';
+
+  // The effective correct answer: in group-turn mode use admin-selected answer, otherwise use question's correct
+  const effectiveCorrect = (isGroupTurn && manualCorrectAnswer) ? manualCorrectAnswer : question.correct;
 
   // Reset on new question
   useEffect(() => {
@@ -61,20 +67,19 @@ export function QuestionScreen({
   // Speech phrase on reveal
   const speechFiredRef = useRef(false);
   useEffect(() => {
-    if (!showResult) return;
+    if (!showResult) { speechFiredRef.current = false; return; }
     if (speechFiredRef.current) return;
     speechFiredRef.current = true;
     if (!settings.soundEnabled || !settings.speechEnabled) return;
-    // Determine if majority answered correctly
     let correct = 0, total = 0;
-    answers.forEach(a => { total++; if (a.answer === question.correct) correct++; });
+    answers.forEach(a => { total++; if (a.answer === effectiveCorrect) correct++; });
     const event = total === 0
       ? 'timeUp'
       : correct / total >= 0.5 ? 'correct' : 'timeUp';
     setTimeout(() =>
       announcePhrase(event, settings.voiceStyle ?? 'gulf-energetic', settings.soundVolume ?? 0.72)
     , 400);
-  }, [showResult]);
+  }, [showResult, effectiveCorrect]);
 
   // Question timer
   useEffect(() => {
@@ -99,13 +104,20 @@ export function QuestionScreen({
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [showResult, questionStartTime, settings.questionDuration, onReveal, play]);
 
-  function handleSelectAnswer(key: 'A' | 'B' | 'C' | 'D') {
-    if (localAnswered !== null || showingResult) return;
-    setLocalAnswered(key);
-    onSubmitAnswer(LOCAL_PLAYER_NAME, key);
-    if (!soundPlayedRef.current) {
-      soundPlayedRef.current = true;
-      play(key === question.correct ? 'correct' : 'wrong');
+  function handleOptionClick(key: 'A' | 'B' | 'C' | 'D') {
+    if (showResult) return;
+    if (isGroupTurn) {
+      // Admin selects the correct answer for this question
+      onAdminSelectAnswer(key);
+    } else {
+      // Local host answers as a player
+      if (localAnswered !== null) return;
+      setLocalAnswered(key);
+      onSubmitAnswer(LOCAL_PLAYER_NAME, key);
+      if (!soundPlayedRef.current) {
+        soundPlayedRef.current = true;
+        play(key === question.correct ? 'correct' : 'wrong');
+      }
     }
   }
 
@@ -134,24 +146,30 @@ export function QuestionScreen({
 
   function getOptionStyle(key: 'A' | 'B' | 'C' | 'D') {
     if (showResult) {
-      if (key === question.correct) return 'border-2 border-emerald-400 bg-emerald-500/15 rounded-2xl p-4';
-      if (key === localAnswered && key !== question.correct) return 'border-2 border-red-500 bg-red-500/10 rounded-2xl p-4 opacity-80';
+      if (key === effectiveCorrect) return 'border-2 border-emerald-400 bg-emerald-500/15 rounded-2xl p-4';
+      if (!isGroupTurn && key === localAnswered && key !== effectiveCorrect)
+        return 'border-2 border-red-500 bg-red-500/10 rounded-2xl p-4 opacity-80';
       return 'border-2 border-border/20 bg-card/20 rounded-2xl p-4 opacity-35';
+    }
+    if (isGroupTurn) {
+      // Tappable options for admin to pick correct answer
+      return `border-2 ${OPTION_COLORS[key].base} rounded-2xl p-4 active:scale-[0.98] cursor-pointer hover:brightness-125 transition-all`;
     }
     return `border-2 ${OPTION_COLORS[key].base} rounded-2xl p-4 active:scale-[0.98] cursor-pointer hover:brightness-110 transition-all`;
   }
 
   function getLetterStyle(key: 'A' | 'B' | 'C' | 'D') {
-    if (showResult && key === question.correct) return 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg bg-emerald-500 text-white';
-    if (showResult && key === localAnswered && key !== question.correct) return 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg bg-red-500 text-white';
+    if (showResult && key === effectiveCorrect)
+      return 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg bg-emerald-500 text-white';
+    if (!isGroupTurn && showResult && key === localAnswered && key !== effectiveCorrect)
+      return 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg bg-red-500 text-white';
     return `w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg ${OPTION_COLORS[key].letter}`;
   }
 
-  const isGroupTurn = settings.gameMode === 'group-turn';
   const turnTeamName = activeTurnTeam === 1 ? settings.team1Name : settings.team2Name;
   const nextBtnText = isFollowers
     ? (isLast ? 'عرض النتائج النهائية' : 'إظهار نتيجة اللاعبين')
-    : (isLast ? 'عرض نتيجة الفريقين' : 'إظهار نتيجة الفريقين');
+    : (isLast ? 'عرض النتائج النهائية' : 'السؤال التالي');
 
   return (
     <div className="min-h-screen bg-electric flex flex-col relative overflow-hidden">
@@ -246,6 +264,9 @@ export function QuestionScreen({
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground/70 font-bold px-0.5">
             <span>{totalAnswers} إجابة</span>
+            {isGroupTurn && !showResult && (
+              <span className="text-yellow-400/80">اضغط على الإجابة الصحيحة</span>
+            )}
           </div>
         </div>
 
@@ -262,8 +283,8 @@ export function QuestionScreen({
           <p className="text-white text-xl font-black text-center leading-relaxed">{question.text}</p>
         </div>
 
-        {/* Result banner */}
-        {showResult && localAnswered !== null && (
+        {/* Result banner — only for non-group-turn mode when host answered */}
+        {showResult && !isGroupTurn && localAnswered !== null && (
           <div className={`rounded-2xl p-4 flex items-center gap-3 border-2 ${
             hostIsCorrect ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-red-500/15 border-red-500/50'
           }`}>
@@ -286,32 +307,52 @@ export function QuestionScreen({
           </div>
         )}
 
+        {/* Group-turn result banner */}
+        {showResult && isGroupTurn && manualCorrectAnswer && (
+          <div className="rounded-2xl p-4 flex items-center gap-3 border-2 bg-emerald-500/15 border-emerald-500/50">
+            <CheckCircle className="w-7 h-7 text-emerald-400 flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-emerald-300 font-black text-base">
+                الإجابة الصحيحة: <span className="text-white">{manualCorrectAnswer} — {question.options[manualCorrectAnswer as 'A' | 'B' | 'C' | 'D']}</span>
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Options */}
         <div className="grid grid-cols-1 gap-2.5">
           {(['A', 'B', 'C', 'D'] as const).map(key => (
-            <button key={key} onClick={() => handleSelectAnswer(key)} disabled={showResult}
+            <button key={key} onClick={() => handleOptionClick(key)}
+              disabled={showResult && !isGroupTurn}
               className={`w-full text-right ${getOptionStyle(key)}`}>
               <div className="flex items-center gap-3">
                 <span className={getLetterStyle(key)}>{key}</span>
                 <span className="text-white font-bold text-base flex-1 leading-tight">{question.options[key]}</span>
                 {showResult && <span className="text-muted-foreground text-sm font-bold flex-shrink-0">{answerCount[key]}</span>}
-                {showResult && key === question.correct && <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />}
-                {showResult && key === localAnswered && key !== question.correct && <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />}
+                {showResult && key === effectiveCorrect && <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />}
+                {showResult && !isGroupTurn && key === localAnswered && key !== effectiveCorrect && <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />}
               </div>
             </button>
           ))}
         </div>
 
-        {/* Host controls (before answer revealed) */}
-        {!showResult && (
-          <div className="grid grid-cols-3 gap-2">
+        {/* Host controls (before answer revealed) — only for non-group-turn */}
+        {!showResult && !isGroupTurn && (
+          <div className="grid grid-cols-2 gap-2">
             <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابة وهمية</button>
             <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابات متعددة</button>
-            <button onClick={onReveal} className="py-3 rounded-xl bg-blue-600/20 border border-blue-500/50 text-blue-300 text-xs font-bold hover:bg-blue-600/30 active:scale-95">كشف الإجابة</button>
           </div>
         )}
 
-        {/* Manual advance button — shown only after result, NO auto-advance */}
+        {/* Group-turn simulate buttons (before reveal) */}
+        {!showResult && isGroupTurn && (
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابة وهمية</button>
+            <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابات متعددة</button>
+          </div>
+        )}
+
+        {/* Manual advance button — shown only after result */}
         {showResult && (
           <div className="flex flex-col gap-2 mt-1">
             <div className="grid grid-cols-2 gap-2">
@@ -319,8 +360,8 @@ export function QuestionScreen({
               <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابات متعددة</button>
             </div>
             <button
-              onClick={onGoToTeamScore}
-              data-testid="button-go-to-team-score"
+              onClick={onNextDirect}
+              data-testid="button-next-question"
               className="w-full py-5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white text-xl font-black flex items-center justify-center gap-3 active:scale-[0.97] shadow-lg pulse-blue"
             >
               <ArrowLeft className="w-6 h-6" />

@@ -94,6 +94,7 @@ export function useGame() {
   const [showingResult, setShowingResult] = useState(false);
   const [activeQuestions, setActiveQuestions] = useState<Question[]>([]);
   const [floatingAnswers, setFloatingAnswers] = useState<{ id: string; name: string; answer: string; team: 1 | 2 }[]>([]);
+  const [manualCorrectAnswer, setManualCorrectAnswer] = useState<string | null>(null);
 
   const [questionBanks, setQuestionBanksState] = useState<QuestionBank[]>(() => loadPersistedBanks().banks);
   const [activeBankId, setActiveBankIdState] = useState<string>(() => loadPersistedBanks().activeBankId);
@@ -212,6 +213,7 @@ export function useGame() {
     setPlayers(new Map());
     setAnswers(new Map());
     setShowingResult(false);
+    setManualCorrectAnswer(null);
     setScreen('question');
     setQuestionStartTime(Date.now());
     teamCounterRef.current = { 1: 0, 2: 0 };
@@ -314,10 +316,11 @@ export function useGame() {
     currentQ: Question,
     answersSnap: Map<string, { answer: string; answeredAt: number }>,
     prevPlayers: Map<string, Player>,
-    activeTeamFilter?: 1 | 2   // group-turn mode: only this team's answers score
+    activeTeamFilter?: 1 | 2,   // group-turn mode: only this team's answers score
+    correctAnswerOverride?: string
   ) {
     const next = new Map(prevPlayers);
-    const correctAnswer = currentQ.correct;
+    const correctAnswer = correctAnswerOverride ?? currentQ.correct;
     let fastestCorrectTime = Infinity;
 
     // Find fastest CORRECT answer time — only within the eligible players
@@ -376,6 +379,22 @@ export function useGame() {
     }
   }, []);
 
+  const revealWithManualAnswer = useCallback((selectedAnswer: string) => {
+    const idx = currentIndexRef.current;
+    const currentQ = activeQuestionsRef.current[idx];
+    if (!currentQ) return;
+    setManualCorrectAnswer(selectedAnswer);
+    setShowingResult(true);
+    if (scoresCalcIndexRef.current !== idx) {
+      scoresCalcIndexRef.current = idx;
+      const snap = new Map(answersRef.current);
+      const teamFilter = settingsRef.current.gameMode === 'group-turn'
+        ? ((idx % 2 === 0 ? 1 : 2) as 1 | 2)
+        : undefined;
+      setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter, selectedAnswer));
+    }
+  }, []);
+
   const revealAndGoToTeamScore = useCallback(() => {
     const idx = currentIndexRef.current;
     const currentQ = activeQuestionsRef.current[idx];
@@ -401,6 +420,7 @@ export function useGame() {
     setCurrentQuestionIndex(nextIndex);
     setAnswers(new Map());
     setShowingResult(false);
+    setManualCorrectAnswer(null);
     setQuestionStartTime(Date.now());
     setScreen('question');
     // Reset per-question tracking for new question
@@ -427,6 +447,7 @@ export function useGame() {
     setPlayers(new Map());
     setAnswers(new Map());
     setShowingResult(false);
+    setManualCorrectAnswer(null);
     setActiveQuestions([]);
     setFloatingAnswers([]);
     teamCounterRef.current = { 1: 0, 2: 0 };
@@ -461,11 +482,13 @@ export function useGame() {
     answers,
     questionStartTime,
     showingResult,
+    manualCorrectAnswer,
     floatingAnswers,
     settings, setSettings,
     startGame,
     submitAnswer,
     revealAnswer,
+    revealWithManualAnswer,
     revealAndGoToTeamScore,
     nextQuestion,
     simulateFakeAnswer,

@@ -224,11 +224,13 @@ export default function App() {
     answers,
     questionStartTime,
     showingResult,
+    manualCorrectAnswer,
     floatingAnswers,
     settings, setSettings,
     startGame,
     submitAnswer,
     revealAnswer,
+    revealWithManualAnswer,
     revealAndGoToTeamScore,
     nextQuestion,
     simulateFakeAnswer,
@@ -409,12 +411,14 @@ export default function App() {
           players={players}
           answers={answers}
           showingResult={showingResult}
+          manualCorrectAnswer={manualCorrectAnswer}
           questionStartTime={questionStartTime}
           settings={settings}
           floatingAnswers={floatingAnswers}
           activeTurnTeam={activeTurnTeam}
           onReveal={revealAnswer}
-          onGoToTeamScore={revealAndGoToTeamScore}
+          onNextDirect={nextQuestion}
+          onAdminSelectAnswer={revealWithManualAnswer}
           onSimulateFake={simulateFakeAnswer}
           onSimulateMultiple={simulateMultipleFakeAnswers}
           onSubmitAnswer={(playerName, answer) =>
