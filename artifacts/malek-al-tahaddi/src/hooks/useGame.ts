@@ -13,14 +13,20 @@ function generateId() {
   return Math.random().toString(36).slice(2, 9);
 }
 
+const DEFAULT_SETTINGS: GameSettings = {
+  questionDuration: 20,
+  totalQuestions: 10,
+  competitionName: 'ملك التحدي',
+  soundEnabled: true,
+  team1Name: 'الفريق الأول',
+  team2Name: 'الفريق الثاني',
+  logoUrl: '',
+  logoVisible: true,
+};
+
 export function useGame() {
   const [questions, setQuestions] = useState<Question[]>(defaultQuestions);
-  const [settings, setSettings] = useState<GameSettings>({
-    questionDuration: 20,
-    totalQuestions: 10,
-    competitionName: 'ملك التحدي',
-    soundEnabled: true
-  });
+  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [screen, setScreen] = useState<GameScreen>('home');
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [players, setPlayers] = useState<Map<string, Player>>(new Map());
@@ -28,18 +34,17 @@ export function useGame() {
   const [questionStartTime, setQuestionStartTime] = useState(0);
   const [showingResult, setShowingResult] = useState(false);
   const [activeQuestions, setActiveQuestions] = useState<Question[]>([]);
-  const [floatingAnswers, setFloatingAnswers] = useState<{ id: string; name: string; answer: string }[]>([]);
-  const fakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [floatingAnswers, setFloatingAnswers] = useState<{ id: string; name: string; answer: string; team: 1 | 2 }[]>([]);
 
-  // Keep a ref always in sync with answers for use inside stable callbacks
   const answersRef = useRef(answers);
   answersRef.current = answers;
-
   const activeQuestionsRef = useRef(activeQuestions);
   activeQuestionsRef.current = activeQuestions;
-
   const currentIndexRef = useRef(currentQuestionIndex);
   currentIndexRef.current = currentQuestionIndex;
+
+  // Team counter for balancing
+  const teamCounterRef = useRef<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
 
   const startGame = useCallback(() => {
     const shuffled = [...questions].sort(() => Math.random() - 0.5);
@@ -51,10 +56,11 @@ export function useGame() {
     setShowingResult(false);
     setScreen('question');
     setQuestionStartTime(Date.now());
+    teamCounterRef.current = { 1: 1, 2: 0 }; // host is team 1
   }, [questions, settings]);
 
   const submitAnswer = useCallback((submission: AnswerSubmission) => {
-    const { playerName, answer, timestamp } = submission;
+    const { playerName, answer, timestamp, team: explicitTeam } = submission;
     const pid = playerName.toLowerCase().replace(/\s/g, '_');
 
     setAnswers(prev => {
@@ -66,16 +72,32 @@ export function useGame() {
 
     setPlayers(prev => {
       const next = new Map(prev);
+      let assignedTeam: 1 | 2;
+
+      if (next.has(pid)) {
+        assignedTeam = next.get(pid)!.team ?? 1;
+      } else {
+        if (explicitTeam) {
+          assignedTeam = explicitTeam;
+        } else {
+          // Balance teams
+          const counts = teamCounterRef.current;
+          assignedTeam = counts[1] <= counts[2] ? 1 : 2;
+        }
+        teamCounterRef.current[assignedTeam]++;
+      }
+
       if (!next.has(pid)) {
-        next.set(pid, { id: pid, name: playerName, score: 0 });
+        next.set(pid, { id: pid, name: playerName, score: 0, team: assignedTeam });
       }
       const p = next.get(pid)!;
-      next.set(pid, { ...p, lastAnswer: answer });
+      next.set(pid, { ...p, lastAnswer: answer, team: p.team ?? assignedTeam });
       return next;
     });
 
     setFloatingAnswers(prev => {
-      const entry = { id: generateId(), name: playerName, answer };
+      const t = explicitTeam ?? (Math.random() > 0.5 ? 1 : 2);
+      const entry = { id: generateId(), name: playerName, answer, team: t };
       return [...prev.slice(-4), entry];
     });
 
@@ -84,7 +106,6 @@ export function useGame() {
     }, 1500);
   }, []);
 
-  // Calculate scores for a given question + answers snapshot, returns updated players map
   function calcScores(
     currentQ: Question,
     answersSnap: Map<string, { answer: string; answeredAt: number }>,
@@ -94,10 +115,8 @@ export function useGame() {
     const correctAnswer = currentQ.correct;
     let fastestTime = Infinity;
 
-    answersSnap.forEach((val) => {
-      if (val.answer === correctAnswer) {
-        fastestTime = Math.min(fastestTime, val.answeredAt);
-      }
+    answersSnap.forEach(val => {
+      if (val.answer === correctAnswer) fastestTime = Math.min(fastestTime, val.answeredAt);
     });
 
     answersSnap.forEach((val, pid) => {
@@ -117,7 +136,7 @@ export function useGame() {
     return next;
   }
 
-  // Reveal answer and show result panel (used when time runs out or host presses reveal)
+  // Called when timer auto-expires — reveals answer in question screen
   const revealAnswer = useCallback(() => {
     const currentQ = activeQuestionsRef.current[currentIndexRef.current];
     if (!currentQ) return;
@@ -126,7 +145,17 @@ export function useGame() {
     setPlayers(prev => calcScores(currentQ, snap, prev));
   }, []);
 
-  // Advance to next question (or final screen) — called after revealAnswer
+  // Called when host taps "next" — calculate scores + go to team-score screen
+  const revealAndGoToTeamScore = useCallback(() => {
+    const currentQ = activeQuestionsRef.current[currentIndexRef.current];
+    if (!currentQ) return;
+    const snap = new Map(answersRef.current);
+    setPlayers(prev => calcScores(currentQ, snap, prev));
+    setShowingResult(false);
+    setScreen('team-score');
+  }, []);
+
+  // Called from team-score screen — advance to next question or final
   const nextQuestion = useCallback(() => {
     const nextIndex = currentIndexRef.current + 1;
     if (nextIndex >= activeQuestionsRef.current.length) {
@@ -137,28 +166,7 @@ export function useGame() {
     setAnswers(new Map());
     setShowingResult(false);
     setQuestionStartTime(Date.now());
-  }, []);
-
-  // Skip reveal UI: calculate scores silently then jump straight to next question / final screen
-  // Called when host confirms their answer and wants to move on without seeing the reveal panel
-  const revealAndAdvance = useCallback(() => {
-    const currentQ = activeQuestionsRef.current[currentIndexRef.current];
-    if (!currentQ) return;
-
-    // Calculate scores using latest answers snapshot
-    const snap = new Map(answersRef.current);
-    setPlayers(prev => calcScores(currentQ, snap, prev));
-
-    // Advance without ever setting showingResult = true
-    const nextIndex = currentIndexRef.current + 1;
-    if (nextIndex >= activeQuestionsRef.current.length) {
-      setScreen('final');
-      return;
-    }
-    setCurrentQuestionIndex(nextIndex);
-    setAnswers(new Map());
-    setShowingResult(false);
-    setQuestionStartTime(Date.now());
+    setScreen('question');
   }, []);
 
   const simulateFakeAnswer = useCallback(() => {
@@ -176,7 +184,6 @@ export function useGame() {
   }, [simulateFakeAnswer]);
 
   const resetGame = useCallback(() => {
-    if (fakeTimerRef.current) clearInterval(fakeTimerRef.current);
     setScreen('home');
     setCurrentQuestionIndex(0);
     setPlayers(new Map());
@@ -184,12 +191,22 @@ export function useGame() {
     setShowingResult(false);
     setActiveQuestions([]);
     setFloatingAnswers([]);
+    teamCounterRef.current = { 1: 0, 2: 0 };
   }, []);
 
   const getLeaderboard = useCallback(() => {
     return Array.from(players.values())
       .sort((a, b) => b.score - a.score)
       .slice(0, 10);
+  }, [players]);
+
+  const getTeamScores = useCallback(() => {
+    let t1 = 0, t2 = 0, t1Count = 0, t2Count = 0;
+    players.forEach(p => {
+      if (p.team === 1) { t1 += p.score; t1Count++; }
+      else if (p.team === 2) { t2 += p.score; t2Count++; }
+    });
+    return { team1: t1, team2: t2, team1Count: t1Count, team2Count: t2Count };
   }, [players]);
 
   const addQuestion = useCallback((q: Omit<Question, 'id'>) => {
@@ -218,12 +235,13 @@ export function useGame() {
     startGame,
     submitAnswer,
     revealAnswer,
+    revealAndGoToTeamScore,
     nextQuestion,
-    revealAndAdvance,
     simulateFakeAnswer,
     simulateMultipleFakeAnswers,
     resetGame,
     getLeaderboard,
+    getTeamScores,
     addQuestion,
     updateQuestion,
     deleteQuestion

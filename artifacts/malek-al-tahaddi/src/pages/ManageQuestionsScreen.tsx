@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { ArrowRight, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp, ImageIcon, Link } from 'lucide-react';
 import type { Question } from '../types';
 
 interface Props {
@@ -14,7 +14,8 @@ const EMPTY_FORM = {
   text: '',
   options: { A: '', B: '', C: '', D: '' },
   correct: 'A' as const,
-  category: ''
+  category: '',
+  imageUrl: ''
 };
 
 export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, onBack }: Props) {
@@ -22,6 +23,8 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ ...EMPTY_FORM, options: { ...EMPTY_FORM.options } });
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [imageMode, setImageMode] = useState<'url' | 'upload'>('url');
+  const imageFileRef = useRef<HTMLInputElement>(null);
 
   function handleSave() {
     if (!form.text.trim() || !form.options.A || !form.options.B || !form.options.C || !form.options.D) return;
@@ -36,7 +39,13 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
   }
 
   function handleEdit(q: Question) {
-    setForm({ text: q.text, options: { ...q.options }, correct: q.correct, category: q.category ?? '' });
+    setForm({
+      text: q.text,
+      options: { ...q.options },
+      correct: q.correct,
+      category: q.category ?? '',
+      imageUrl: q.imageUrl ?? ''
+    });
     setEditingId(q.id);
     setShowAddForm(false);
   }
@@ -47,8 +56,19 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
     setForm({ ...EMPTY_FORM, options: { ...EMPTY_FORM.options } });
   }
 
+  function handleImageFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      setForm(f => ({ ...f, imageUrl: ev.target?.result as string }));
+    };
+    reader.readAsDataURL(file);
+  }
+
   const FormBlock = () => (
     <div className="card-glow rounded-2xl p-4 flex flex-col gap-3 border-2 border-blue-500/30">
+      {/* Question text */}
       <div>
         <label className="text-muted-foreground text-xs font-bold mb-1 block">نص السؤال</label>
         <textarea
@@ -60,6 +80,74 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
           placeholder="اكتب السؤال هنا..."
         />
       </div>
+
+      {/* Image section */}
+      <div className="flex flex-col gap-2">
+        <label className="text-muted-foreground text-xs font-bold flex items-center gap-1">
+          <ImageIcon className="w-3 h-3" />
+          صورة السؤال (اختياري)
+        </label>
+
+        {form.imageUrl && (
+          <div className="rounded-xl overflow-hidden border border-border bg-card">
+            <img
+              src={form.imageUrl}
+              alt="preview"
+              className="w-full max-h-40 object-contain"
+              onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
+            />
+          </div>
+        )}
+
+        <div className="flex gap-2">
+          <button
+            onClick={() => setImageMode('url')}
+            className={`flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 border transition-all ${
+              imageMode === 'url' ? 'border-blue-500 bg-blue-600/20 text-blue-300' : 'border-border bg-card text-muted-foreground'
+            }`}
+          >
+            <Link className="w-3 h-3" /> رابط
+          </button>
+          <button
+            onClick={() => { setImageMode('upload'); imageFileRef.current?.click(); }}
+            className={`flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 border transition-all ${
+              imageMode === 'upload' ? 'border-blue-500 bg-blue-600/20 text-blue-300' : 'border-border bg-card text-muted-foreground'
+            }`}
+          >
+            <ImageIcon className="w-3 h-3" /> رفع صورة
+          </button>
+        </div>
+        <input
+          ref={imageFileRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleImageFile}
+        />
+
+        {imageMode === 'url' && (
+          <input
+            type="url"
+            value={form.imageUrl.startsWith('data:') ? '' : form.imageUrl}
+            onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
+            data-testid="input-image-url"
+            className="w-full bg-background border border-input rounded-xl px-3 py-2 text-white text-sm font-bold text-left focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="https://example.com/image.jpg"
+            dir="ltr"
+          />
+        )}
+
+        {form.imageUrl && (
+          <button
+            onClick={() => setForm(f => ({ ...f, imageUrl: '' }))}
+            className="text-red-400 text-xs font-bold text-right"
+          >
+            حذف الصورة
+          </button>
+        )}
+      </div>
+
+      {/* Options */}
       {(['A', 'B', 'C', 'D'] as const).map(k => (
         <div key={k} className="flex items-center gap-2">
           <button
@@ -80,6 +168,7 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
           />
         </div>
       ))}
+
       <div>
         <input
           value={form.category}
@@ -89,6 +178,7 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
           placeholder="الفئة (اختياري)"
         />
       </div>
+
       <div className="flex gap-2">
         <button
           onClick={handleSave}
@@ -109,7 +199,7 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
   );
 
   return (
-    <div className="min-h-screen bg-electric flex flex-col p-4">
+    <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">
       <div className="w-full max-w-md mx-auto flex flex-col gap-4">
         <div className="flex items-center gap-3 pt-4 pb-2">
           <button onClick={onBack} data-testid="button-back-manage" className="p-2 rounded-xl bg-card border border-border active:scale-95">
@@ -143,24 +233,44 @@ export function ManageQuestionsScreen({ questions, onAdd, onUpdate, onDelete, on
                     onClick={() => setExpandedId(expandedId === q.id ? null : q.id)}
                     data-testid={`button-expand-question-${i}`}
                   >
-                    <span className="w-7 h-7 flex-shrink-0 flex items-center justify-center rounded-lg bg-blue-600/20 text-blue-300 font-black text-xs mt-0.5">
-                      {i + 1}
-                    </span>
+                    {q.imageUrl ? (
+                      <div className="w-7 h-7 flex-shrink-0 rounded-lg overflow-hidden border border-border">
+                        <img
+                          src={q.imageUrl}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      </div>
+                    ) : (
+                      <span className="w-7 h-7 flex-shrink-0 flex items-center justify-center rounded-lg bg-blue-600/20 text-blue-300 font-black text-xs mt-0.5">
+                        {i + 1}
+                      </span>
+                    )}
                     <p className="text-white font-bold text-sm flex-1 text-right">{q.text}</p>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       {q.category && (
                         <span className="text-xs text-muted-foreground bg-card px-1.5 py-0.5 rounded">{q.category}</span>
                       )}
-                      {expandedId === q.id ? (
-                        <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                      )}
+                      {expandedId === q.id
+                        ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                        : <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                      }
                     </div>
                   </button>
 
                   {expandedId === q.id && (
                     <div className="px-3 pb-3 flex flex-col gap-2">
+                      {q.imageUrl && (
+                        <div className="rounded-xl overflow-hidden border border-border">
+                          <img
+                            src={q.imageUrl}
+                            alt="question"
+                            className="w-full max-h-40 object-contain bg-black/20"
+                            onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }}
+                          />
+                        </div>
+                      )}
                       {(['A', 'B', 'C', 'D'] as const).map(k => (
                         <div key={k} className={`flex items-center gap-2 py-1.5 px-2 rounded-lg ${k === q.correct ? 'bg-emerald-500/15 border border-emerald-500/30' : ''}`}>
                           <span className={`w-6 h-6 flex items-center justify-center rounded font-black text-xs flex-shrink-0 ${k === q.correct ? 'bg-emerald-500 text-white' : 'bg-card text-muted-foreground'}`}>{k}</span>

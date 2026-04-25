@@ -1,4 +1,4 @@
-import { Trophy, Settings, Play, TrendingUp, Users } from 'lucide-react';
+import { Trophy, Settings, Play, TrendingUp, Users, Wifi } from 'lucide-react';
 import type { GameSettings } from '../types';
 
 interface Props {
@@ -6,10 +6,11 @@ interface Props {
   onStart: () => void;
   onSettings: () => void;
   onManageQuestions: () => void;
+  onTikTokGuide: () => void;
   totalQuestions: number;
 }
 
-export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, totalQuestions }: Props) {
+export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, onTikTokGuide, totalQuestions }: Props) {
   return (
     <div className="min-h-screen bg-electric flex flex-col items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none">
@@ -18,18 +19,46 @@ export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, t
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-blue-600/3 blur-[80px]" />
       </div>
 
-      <div className="w-full max-w-md mx-auto relative z-10 flex flex-col gap-6">
-        <div className="text-center mb-2">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-yellow-400/10 border-2 border-yellow-400/30 mb-4 pulse-gold">
-            <Trophy className="w-10 h-10 text-yellow-400" />
+      <div className="w-full max-w-md mx-auto relative z-10 flex flex-col gap-5">
+        {/* Logo + Title */}
+        <div className="text-center flex flex-col items-center gap-3">
+          {settings.logoVisible && settings.logoUrl ? (
+            <img
+              src={settings.logoUrl}
+              alt="competition logo"
+              className="w-24 h-24 rounded-2xl object-contain bg-card border-2 border-border shadow-lg"
+              onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+            />
+          ) : (
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-yellow-400/10 border-2 border-yellow-400/30 pulse-gold">
+              <Trophy className="w-10 h-10 text-yellow-400" />
+            </div>
+          )}
+          <div>
+            <h1 className="text-3xl font-black text-white leading-tight">
+              <span className="shimmer-gold">ملك التحدي</span>
+            </h1>
+            <p className="text-blue-300 text-lg font-bold mt-0.5">TikTok Live</p>
+            {settings.competitionName && settings.competitionName !== 'ملك التحدي' && (
+              <p className="text-muted-foreground text-sm mt-1">{settings.competitionName}</p>
+            )}
           </div>
-          <h1 className="text-3xl font-black text-white leading-tight">
-            <span className="shimmer-gold">ملك التحدي</span>
-          </h1>
-          <p className="text-blue-300 text-lg font-bold mt-1">TikTok Live</p>
-          <p className="text-muted-foreground text-sm mt-2">{settings.competitionName}</p>
         </div>
 
+        {/* Team display */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 card-glow rounded-xl p-3 text-center border border-blue-500/30">
+            <p className="text-blue-300 font-black text-sm truncate">{settings.team1Name}</p>
+            <p className="text-muted-foreground text-xs mt-0.5">الفريق الأول</p>
+          </div>
+          <div className="text-muted-foreground font-black text-lg px-1">vs</div>
+          <div className="flex-1 card-glow rounded-xl p-3 text-center border border-purple-500/30">
+            <p className="text-purple-300 font-black text-sm truncate">{settings.team2Name}</p>
+            <p className="text-muted-foreground text-xs mt-0.5">الفريق الثاني</p>
+          </div>
+        </div>
+
+        {/* Stats */}
         <div className="grid grid-cols-2 gap-3">
           <div className="card-glow rounded-xl p-3 text-center">
             <TrendingUp className="w-5 h-5 text-blue-400 mx-auto mb-1" />
@@ -43,6 +72,7 @@ export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, t
           </div>
         </div>
 
+        {/* Start */}
         <button
           onClick={onStart}
           data-testid="button-start-challenge"
@@ -52,6 +82,7 @@ export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, t
           ابدأ التحدي
         </button>
 
+        {/* Secondary buttons */}
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={onSettings}
@@ -71,8 +102,18 @@ export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, t
           </button>
         </div>
 
+        {/* TikTok guide */}
+        <button
+          onClick={onTikTokGuide}
+          data-testid="button-tiktok-guide"
+          className="w-full py-3.5 rounded-xl bg-card border border-border hover:border-blue-500/30 text-muted-foreground font-bold text-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
+        >
+          <Wifi className="w-4 h-4 text-blue-400" />
+          كيفية ربط TikTok Live
+        </button>
+
         <p className="text-center text-muted-foreground text-xs">
-          جهّز التطبيق للبث المباشر • استقبل إجابات جمهورك
+          جهّز التطبيق للبث المباشر • فريقان • نقاط تنافسية
         </p>
       </div>
     </div>

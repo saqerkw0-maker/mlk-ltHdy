@@ -3,8 +3,10 @@ import { useGame } from './hooks/useGame';
 import { HomeScreen } from './pages/HomeScreen';
 import { SettingsScreen } from './pages/SettingsScreen';
 import { QuestionScreen } from './pages/QuestionScreen';
+import { TeamScoreScreen } from './pages/TeamScoreScreen';
 import { FinalScreen } from './pages/FinalScreen';
 import { ManageQuestionsScreen } from './pages/ManageQuestionsScreen';
+import { TikTokGuideScreen } from './pages/TikTokGuideScreen';
 
 export default function App() {
   const {
@@ -21,15 +23,15 @@ export default function App() {
     startGame,
     submitAnswer,
     revealAnswer,
+    revealAndGoToTeamScore,
     nextQuestion,
-    revealAndAdvance,
     simulateFakeAnswer,
     simulateMultipleFakeAnswers,
     resetGame,
     getLeaderboard,
     addQuestion,
     updateQuestion,
-    deleteQuestion
+    deleteQuestion,
   } = useGame();
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function App() {
         onStart={startGame}
         onSettings={() => setScreen('settings')}
         onManageQuestions={() => setScreen('manage-questions')}
+        onTikTokGuide={() => setScreen('tiktok-guide')}
         totalQuestions={questions.length}
       />
     );
@@ -75,6 +78,14 @@ export default function App() {
     );
   }
 
+  if (screen === 'tiktok-guide') {
+    return (
+      <TikTokGuideScreen
+        onBack={() => setScreen('home')}
+      />
+    );
+  }
+
   if (screen === 'question' && currentQuestion) {
     return (
       <QuestionScreen
@@ -88,13 +99,24 @@ export default function App() {
         settings={settings}
         floatingAnswers={floatingAnswers}
         onReveal={revealAnswer}
-        onNext={nextQuestion}
-        onSkipToNext={revealAndAdvance}
+        onGoToTeamScore={revealAndGoToTeamScore}
         onSimulateFake={simulateFakeAnswer}
         onSimulateMultiple={simulateMultipleFakeAnswers}
         onSubmitAnswer={(playerName, answer) =>
-          submitAnswer({ playerName, answer, timestamp: Date.now() })
+          submitAnswer({ playerName, answer, timestamp: Date.now(), team: 1 })
         }
+      />
+    );
+  }
+
+  if (screen === 'team-score') {
+    return (
+      <TeamScoreScreen
+        players={players}
+        settings={settings}
+        questionIndex={currentQuestionIndex}
+        totalQuestions={activeQuestions.length}
+        onNext={nextQuestion}
       />
     );
   }
@@ -103,8 +125,7 @@ export default function App() {
     return (
       <FinalScreen
         players={getLeaderboard()}
-        competitionName={settings.competitionName}
-        soundEnabled={settings.soundEnabled}
+        settings={settings}
         onRestart={resetGame}
       />
     );

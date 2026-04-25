@@ -9,6 +9,7 @@ export interface Question {
   };
   correct: 'A' | 'B' | 'C' | 'D';
   category?: string;
+  imageUrl?: string;
 }
 
 export interface Player {
@@ -20,6 +21,7 @@ export interface Player {
   isCorrect?: boolean;
   isFastest?: boolean;
   streak?: number;
+  team?: 1 | 2;
 }
 
 export interface GameSettings {
@@ -27,16 +29,21 @@ export interface GameSettings {
   totalQuestions: number;
   competitionName: string;
   soundEnabled: boolean;
+  team1Name: string;
+  team2Name: string;
+  logoUrl: string;
+  logoVisible: boolean;
 }
 
 export type GameScreen =
   | 'home'
   | 'settings'
   | 'question'
-  | 'result'
+  | 'team-score'
   | 'leaderboard'
   | 'manage-questions'
-  | 'final';
+  | 'final'
+  | 'tiktok-guide';
 
 export interface GameState {
   screen: GameScreen;
@@ -53,4 +60,5 @@ export interface AnswerSubmission {
   playerName: string;
   answer: 'A' | 'B' | 'C' | 'D';
   timestamp: number;
+  team?: 1 | 2;
 }

@@ -1,4 +1,5 @@
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy } from 'lucide-react';
+import { useRef } from 'react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff } from 'lucide-react';
 import type { GameSettings } from '../types';
 
 interface Props {
@@ -8,15 +9,28 @@ interface Props {
 }
 
 export function SettingsScreen({ settings, onSave, onBack }: Props) {
+  const logoFileRef = useRef<HTMLInputElement>(null);
+
   function handleChange<K extends keyof GameSettings>(key: K, value: GameSettings[K]) {
     onSave({ ...settings, [key]: value });
+  }
+
+  function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const result = ev.target?.result as string;
+      onSave({ ...settings, logoUrl: result });
+    };
+    reader.readAsDataURL(file);
   }
 
   const durationOptions = [10, 15, 20, 30, 45, 60];
   const questionCountOptions = [5, 10, 15, 20];
 
   return (
-    <div className="min-h-screen bg-electric flex flex-col p-4">
+    <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">
       <div className="w-full max-w-md mx-auto flex flex-col gap-5">
         <div className="flex items-center gap-3 pt-4 pb-2">
           <button onClick={onBack} data-testid="button-back" className="p-2 rounded-xl bg-card border border-border active:scale-95 transition-transform">
@@ -25,7 +39,8 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           <h2 className="text-xl font-black text-white">الإعدادات</h2>
         </div>
 
-        <div className="card-glow rounded-2xl p-5 flex flex-col gap-6">
+        {/* Competition name */}
+        <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
           <div>
             <label className="flex items-center gap-2 text-sm font-bold text-muted-foreground mb-3">
               <Trophy className="w-4 h-4 text-yellow-400" />
@@ -40,7 +55,128 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
               placeholder="اكتب اسم المسابقة..."
             />
           </div>
+        </div>
 
+        {/* Logo section */}
+        <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
+          <div className="flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-blue-400" />
+            <span className="text-sm font-bold text-muted-foreground">لوقو المسابقة</span>
+          </div>
+
+          {/* Preview */}
+          {settings.logoUrl && (
+            <div className="flex items-center gap-4 p-3 bg-background rounded-xl border border-border">
+              <img
+                src={settings.logoUrl}
+                alt="logo preview"
+                className="w-16 h-16 rounded-xl object-contain bg-card"
+                onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+              <div className="flex-1">
+                <p className="text-white text-sm font-bold">اللوقو الحالي</p>
+                <p className="text-muted-foreground text-xs mt-0.5">يظهر في الشاشة الرئيسية وشاشة الأسئلة</p>
+              </div>
+            </div>
+          )}
+
+          {/* Upload from device */}
+          <button
+            onClick={() => logoFileRef.current?.click()}
+            className="w-full py-3 rounded-xl border-2 border-dashed border-blue-500/40 text-blue-400 font-bold text-sm flex items-center justify-center gap-2 hover:bg-blue-600/10 transition-all active:scale-95"
+          >
+            <ImageIcon className="w-4 h-4" />
+            رفع لوقو من الجهاز
+          </button>
+          <input
+            ref={logoFileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleLogoFile}
+          />
+
+          {/* URL input */}
+          <div>
+            <label className="text-xs text-muted-foreground font-bold mb-1.5 block">أو أدخل رابط اللوقو</label>
+            <input
+              type="url"
+              value={settings.logoUrl.startsWith('data:') ? '' : settings.logoUrl}
+              onChange={e => handleChange('logoUrl', e.target.value)}
+              className="w-full bg-background border border-input rounded-xl px-3 py-2.5 text-white text-sm font-bold text-left dir-ltr focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="https://example.com/logo.png"
+              dir="ltr"
+            />
+          </div>
+
+          {/* Clear logo */}
+          {settings.logoUrl && (
+            <button
+              onClick={() => handleChange('logoUrl', '')}
+              className="text-red-400 text-xs font-bold hover:text-red-300 transition-colors"
+            >
+              حذف اللوقو
+            </button>
+          )}
+
+          {/* Show/hide toggle */}
+          <button
+            onClick={() => handleChange('logoVisible', !settings.logoVisible)}
+            className={`w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 border-2 transition-all active:scale-95 ${
+              settings.logoVisible
+                ? 'bg-blue-600/20 border-blue-500 text-blue-300'
+                : 'bg-background border-border text-muted-foreground'
+            }`}
+          >
+            {settings.logoVisible
+              ? <><Eye className="w-4 h-4" /> إظهار اللوقو</>
+              : <><EyeOff className="w-4 h-4" /> إخفاء اللوقو</>
+            }
+          </button>
+        </div>
+
+        {/* Teams section */}
+        <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-purple-400" />
+            <span className="text-sm font-bold text-muted-foreground">أسماء الفريقين</span>
+          </div>
+
+          <div>
+            <label className="text-xs text-muted-foreground font-bold mb-1.5 block flex items-center gap-1">
+              <span className="w-3 h-3 rounded-full bg-blue-500 inline-block" /> الفريق الأول
+            </label>
+            <input
+              type="text"
+              value={settings.team1Name}
+              onChange={e => handleChange('team1Name', e.target.value)}
+              data-testid="input-team1-name"
+              className="w-full bg-background border border-input rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="الفريق الأول..."
+            />
+          </div>
+
+          <div>
+            <label className="text-xs text-muted-foreground font-bold mb-1.5 block flex items-center gap-1">
+              <span className="w-3 h-3 rounded-full bg-purple-500 inline-block" /> الفريق الثاني
+            </label>
+            <input
+              type="text"
+              value={settings.team2Name}
+              onChange={e => handleChange('team2Name', e.target.value)}
+              data-testid="input-team2-name"
+              className="w-full bg-background border border-input rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
+              placeholder="الفريق الثاني..."
+            />
+          </div>
+
+          <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
+            يتم توزيع اللاعبين تلقائياً على الفريقين بالتساوي. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال وفي النهاية.
+          </p>
+        </div>
+
+        {/* Timer */}
+        <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
           <div>
             <label className="flex items-center gap-2 text-sm font-bold text-muted-foreground mb-3">
               <Clock className="w-4 h-4 text-blue-400" />
