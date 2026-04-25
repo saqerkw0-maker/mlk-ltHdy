@@ -142,7 +142,12 @@ export default function App() {
         onSimulateFake={simulateFakeAnswer}
         onSimulateMultiple={simulateMultipleFakeAnswers}
         onSubmitAnswer={(playerName, answer) =>
-          submitAnswer({ playerName, answer, timestamp: Date.now(), team: 1 })
+          submitAnswer({
+            playerName,
+            answer,
+            timestamp: Date.now(),
+            team: settings.gameMode !== 'followers' ? 1 : undefined,
+          })
         }
       />
     );

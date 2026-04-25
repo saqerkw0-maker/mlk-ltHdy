@@ -72,18 +72,28 @@ export function HomeScreen({
           </div>
         </div>
 
-        {/* Team display */}
-        <div className="flex items-center gap-2">
-          <div className="flex-1 card-glow rounded-xl p-3 text-center border border-blue-500/30">
-            <p className="text-blue-300 font-black text-sm truncate">{settings.team1Name}</p>
-            <p className="text-muted-foreground text-xs mt-0.5">الفريق الأول</p>
+        {/* Team / Mode display */}
+        {settings.gameMode === 'followers' ? (
+          <div className="card-glow rounded-xl p-4 flex items-center justify-center gap-3 border border-emerald-500/30 bg-emerald-500/5">
+            <Users className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+            <div className="text-center">
+              <p className="text-emerald-300 font-black text-sm">وضع المتابعين</p>
+              <p className="text-muted-foreground text-xs mt-0.5">لوحة صدارة فردية — النقاط لكل مشارك</p>
+            </div>
           </div>
-          <div className="text-muted-foreground font-black text-lg px-1">vs</div>
-          <div className="flex-1 card-glow rounded-xl p-3 text-center border border-purple-500/30">
-            <p className="text-purple-300 font-black text-sm truncate">{settings.team2Name}</p>
-            <p className="text-muted-foreground text-xs mt-0.5">الفريق الثاني</p>
+        ) : (
+          <div className="flex items-center gap-2">
+            <div className="flex-1 card-glow rounded-xl p-3 text-center border border-blue-500/30">
+              <p className="text-blue-300 font-black text-sm truncate">{settings.team1Name}</p>
+              <p className="text-muted-foreground text-xs mt-0.5">الفريق الأول</p>
+            </div>
+            <div className="text-muted-foreground font-black text-lg px-1">vs</div>
+            <div className="flex-1 card-glow rounded-xl p-3 text-center border border-purple-500/30">
+              <p className="text-purple-300 font-black text-sm truncate">{settings.team2Name}</p>
+              <p className="text-muted-foreground text-xs mt-0.5">الفريق الثاني</p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-3">
@@ -157,7 +167,10 @@ export function HomeScreen({
         </button>
 
         <p className="text-center text-muted-foreground text-xs">
-          جهّز التطبيق للبث المباشر • فريقان • نقاط تنافسية
+          {settings.gameMode === 'followers'
+            ? 'جهّز التطبيق للبث المباشر • وضع المتابعين • لوحة صدارة فردية'
+            : 'جهّز التطبيق للبث المباشر • فريقان • نقاط تنافسية'
+          }
         </p>
       </div>
     </div>

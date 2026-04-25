@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle } from 'lucide-react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare } from 'lucide-react';
 import type { GameSettings } from '../types';
 
 interface Props {
@@ -84,6 +84,46 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
             <ArrowRight className="w-5 h-5 text-white" />
           </button>
           <h2 className="text-xl font-black text-white">الإعدادات</h2>
+        </div>
+
+        {/* Game Mode Selector */}
+        <div className="card-glow rounded-2xl p-5 flex flex-col gap-3">
+          <div className="flex items-center gap-2 mb-1">
+            <Gamepad2 className="w-4 h-4 text-yellow-400" />
+            <span className="text-sm font-bold text-white">وضع اللعب</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => handleChange('gameMode', 'teams')}
+              className={`py-4 rounded-2xl font-black text-sm flex flex-col items-center gap-2 border-2 transition-all active:scale-95 ${
+                settings.gameMode !== 'followers'
+                  ? 'bg-blue-600/25 border-blue-400 text-blue-200'
+                  : 'bg-background border-border text-muted-foreground hover:border-blue-500/40'
+              }`}
+            >
+              <Users className="w-6 h-6" />
+              <span>الفريقين</span>
+              <span className="text-xs font-bold opacity-70">فريق أ ضد فريق ب</span>
+            </button>
+            <button
+              onClick={() => handleChange('gameMode', 'followers')}
+              className={`py-4 rounded-2xl font-black text-sm flex flex-col items-center gap-2 border-2 transition-all active:scale-95 ${
+                settings.gameMode === 'followers'
+                  ? 'bg-emerald-600/25 border-emerald-400 text-emerald-200'
+                  : 'bg-background border-border text-muted-foreground hover:border-emerald-500/40'
+              }`}
+            >
+              <MessageSquare className="w-6 h-6" />
+              <span>المتابعين</span>
+              <span className="text-xs font-bold opacity-70">لوحة صدارة فردية</span>
+            </button>
+          </div>
+          <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
+            {settings.gameMode === 'followers'
+              ? '📲 وضع المتابعين: كل مشارك يُحسب بشكل فردي في لوحة الصدارة. الأسماء تأتي من تعليقات TikTok عبر TikFinity، أو عبر المحاكاة المحلية للاختبار.'
+              : '👥 وضع الفريقين: المشاركون يُوزَّعون تلقائياً على فريقين. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال.'
+            }
+          </p>
         </div>
 
         {/* Competition name */}
@@ -208,35 +248,37 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           )}
         </div>
 
-        {/* Teams section */}
-        <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-purple-400" />
-            <span className="text-sm font-bold text-muted-foreground">أسماء الفريقين</span>
-          </div>
+        {/* Teams section — only shown in teams mode */}
+        {settings.gameMode !== 'followers' && (
+          <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-purple-400" />
+              <span className="text-sm font-bold text-muted-foreground">أسماء الفريقين</span>
+            </div>
 
-          <div>
-            <label className="text-xs text-muted-foreground font-bold mb-1.5 block">🔵 الفريق الأول</label>
-            <input type="text" value={settings.team1Name}
-              onChange={e => handleChange('team1Name', e.target.value)}
-              data-testid="input-team1-name"
-              className="w-full bg-background border border-blue-500/40 rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="الفريق الأول..." />
-          </div>
+            <div>
+              <label className="text-xs text-muted-foreground font-bold mb-1.5 block">🔵 الفريق الأول</label>
+              <input type="text" value={settings.team1Name}
+                onChange={e => handleChange('team1Name', e.target.value)}
+                data-testid="input-team1-name"
+                className="w-full bg-background border border-blue-500/40 rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="الفريق الأول..." />
+            </div>
 
-          <div>
-            <label className="text-xs text-muted-foreground font-bold mb-1.5 block">🟣 الفريق الثاني</label>
-            <input type="text" value={settings.team2Name}
-              onChange={e => handleChange('team2Name', e.target.value)}
-              data-testid="input-team2-name"
-              className="w-full bg-background border border-purple-500/40 rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
-              placeholder="الفريق الثاني..." />
-          </div>
+            <div>
+              <label className="text-xs text-muted-foreground font-bold mb-1.5 block">🟣 الفريق الثاني</label>
+              <input type="text" value={settings.team2Name}
+                onChange={e => handleChange('team2Name', e.target.value)}
+                data-testid="input-team2-name"
+                className="w-full bg-background border border-purple-500/40 rounded-xl px-4 py-3 text-white font-bold text-right focus:outline-none focus:ring-2 focus:ring-purple-500"
+                placeholder="الفريق الثاني..." />
+            </div>
 
-          <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
-            يتم توزيع اللاعبين تلقائياً على الفريقين بالتساوي. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال.
-          </p>
-        </div>
+            <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
+              يتم توزيع اللاعبين تلقائياً على الفريقين بالتساوي. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال.
+            </p>
+          </div>
+        )}
 
         {/* Timer */}
         <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">

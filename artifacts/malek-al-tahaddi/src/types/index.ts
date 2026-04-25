@@ -41,6 +41,7 @@ export interface GameSettings {
   logoUrl: string;
   logoVisible: boolean;
   tikfinityWsUrl: string;
+  gameMode: 'teams' | 'followers';
 }
 
 export type GameScreen =

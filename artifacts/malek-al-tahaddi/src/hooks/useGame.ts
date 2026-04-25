@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   logoUrl: '',
   logoVisible: true,
   tikfinityWsUrl: '',
+  gameMode: 'teams',
 };
 
 const LS_SETTINGS_KEY = 'mtc-settings-v1';
@@ -92,13 +93,15 @@ export function useGame() {
   const [questionBanks, setQuestionBanksState] = useState<QuestionBank[]>(() => loadPersistedBanks().banks);
   const [activeBankId, setActiveBankIdState] = useState<string>(() => loadPersistedBanks().activeBankId);
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const activeQuestionsRef = useRef(activeQuestions);
   activeQuestionsRef.current = activeQuestions;
   const currentIndexRef = useRef(currentQuestionIndex);
   currentIndexRef.current = currentQuestionIndex;
-  // Prevent double score calculation (timer expiry + auto-advance both calling calcScores)
+  // Prevent double score calculation (timer expiry + manual button both calling calcScores)
   const scoresCalcIndexRef = useRef(-1);
 
   useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]);
@@ -202,12 +205,14 @@ export function useGame() {
     setShowingResult(false);
     setScreen('question');
     setQuestionStartTime(Date.now());
-    teamCounterRef.current = { 1: 1, 2: 0 };
+    teamCounterRef.current = { 1: 0, 2: 0 };
+    scoresCalcIndexRef.current = -1;
   }, [questions, settings]);
 
   const submitAnswer = useCallback((submission: AnswerSubmission) => {
     const { playerName, answer, timestamp, team: explicitTeam } = submission;
     const pid = playerName.toLowerCase().replace(/\s/g, '_');
+    const isFollowersMode = settingsRef.current.gameMode === 'followers';
 
     setAnswers(prev => {
       if (prev.has(pid)) return prev;
@@ -223,13 +228,16 @@ export function useGame() {
       if (next.has(pid)) {
         assignedTeam = next.get(pid)!.team ?? 1;
       } else {
-        if (explicitTeam) {
+        if (isFollowersMode) {
+          // Followers mode: all players are individual, no team grouping
+          assignedTeam = 1;
+        } else if (explicitTeam) {
           assignedTeam = explicitTeam;
         } else {
           const counts = teamCounterRef.current;
           assignedTeam = counts[1] <= counts[2] ? 1 : 2;
+          teamCounterRef.current[assignedTeam]++;
         }
-        teamCounterRef.current[assignedTeam]++;
       }
 
       if (!next.has(pid)) {
@@ -240,15 +248,15 @@ export function useGame() {
       return next;
     });
 
+    const entryId = generateId();
+    const floatTeam = isFollowersMode ? 1 : (explicitTeam ?? (Math.random() > 0.5 ? 1 : 2));
     setFloatingAnswers(prev => {
-      const t = explicitTeam ?? (Math.random() > 0.5 ? 1 : 2);
-      const entry = { id: generateId(), name: playerName, answer, team: t };
+      const entry = { id: entryId, name: playerName, answer, team: floatTeam as 1 | 2 };
       return [...prev.slice(-4), entry];
     });
-
     setTimeout(() => {
-      setFloatingAnswers(prev => prev.filter(f => f.id !== submission.playerName));
-    }, 1500);
+      setFloatingAnswers(prev => prev.filter(f => f.id !== entryId));
+    }, 2500);
   }, []);
 
   function calcScores(

@@ -11,21 +11,22 @@ interface Props {
 
 export function FinalScreen({ players, settings, onRestart }: Props) {
   const { play } = useSound(settings.soundEnabled);
+  const isFollowers = settings.gameMode === 'followers';
 
+  useEffect(() => {
+    play('win');
+  }, []);
+
+  // Teams mode calculations
   let t1Score = 0, t2Score = 0, t1Count = 0, t2Count = 0;
   players.forEach(p => {
     if (p.team === 1) { t1Score += p.score; t1Count++; }
     else if (p.team === 2) { t2Score += p.score; t2Count++; }
   });
-
   const t1Wins = t1Score > t2Score;
   const t2Wins = t2Score > t1Score;
   const tied = t1Score === t2Score;
   const winner = players[0];
-
-  useEffect(() => {
-    play('win');
-  }, []);
 
   return (
     <div className="min-h-screen bg-electric flex flex-col p-4 pb-10 relative overflow-hidden">
@@ -55,95 +56,144 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
           </div>
         </div>
 
-        {/* Team final scores — main result */}
-        <div className="card-glow rounded-3xl p-5 border-2 border-yellow-500/30">
-          <p className="text-center text-yellow-400 font-black text-sm mb-4">النتيجة النهائية</p>
-          <div className="flex items-stretch gap-3">
-            {/* Team 1 */}
-            <div className={`flex-1 rounded-2xl p-4 flex flex-col items-center gap-2 border-2 ${
-              t1Wins ? 'border-yellow-400 bg-yellow-400/10' :
-              tied ? 'border-blue-500/40 bg-blue-600/10' :
-              'border-blue-600/20 bg-blue-600/5'
-            }`}>
-              {t1Wins && <Crown className="w-6 h-6 text-yellow-400" />}
-              <p className="text-blue-200 font-black text-sm text-center">{settings.team1Name}</p>
-              <p className={`font-black text-5xl ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
-              <p className="text-muted-foreground text-xs">{t1Count} لاعب</p>
-            </div>
-
-            <div className="flex flex-col items-center justify-center px-1 gap-1">
-              <span className="text-muted-foreground font-black">vs</span>
-              {tied && <span className="text-yellow-300 text-xs font-black">تعادل</span>}
-            </div>
-
-            {/* Team 2 */}
-            <div className={`flex-1 rounded-2xl p-4 flex flex-col items-center gap-2 border-2 ${
-              t2Wins ? 'border-yellow-400 bg-yellow-400/10' :
-              tied ? 'border-purple-500/40 bg-purple-600/10' :
-              'border-purple-600/20 bg-purple-600/5'
-            }`}>
-              {t2Wins && <Crown className="w-6 h-6 text-yellow-400" />}
-              <p className="text-purple-200 font-black text-sm text-center">{settings.team2Name}</p>
-              <p className={`font-black text-5xl ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
-              <p className="text-muted-foreground text-xs">{t2Count} لاعب</p>
-            </div>
-          </div>
-
-          {/* Final verdict */}
-          <div className="mt-4 text-center py-3 rounded-2xl bg-card border border-border">
-            <p className="text-white font-black text-base">
-              {tied
-                ? '🤝 التعادل — كلا الفريقين أبلى بلاءً حسناً!'
-                : `🏆 ${t1Wins ? settings.team1Name : settings.team2Name} يفوز بالتحدي!`
-              }
-            </p>
-          </div>
-        </div>
-
-        {/* Top individual player */}
-        {winner && (
-          <div className="card-glow rounded-2xl p-4 flex items-center gap-4 border border-yellow-400/20">
-            <div className="w-12 h-12 rounded-xl bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center flex-shrink-0">
-              <Crown className="w-6 h-6 text-yellow-400" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-muted-foreground text-xs">أفضل لاعب فردي</p>
-              <p className="text-white font-black text-base truncate">{winner.name}</p>
-              <p className="text-yellow-400 text-xs font-bold">
-                {winner.team === 1 ? settings.team1Name : settings.team2Name}
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="text-yellow-400 font-black text-3xl">{winner.score}</p>
-              <p className="text-muted-foreground text-xs">نقطة</p>
-            </div>
-          </div>
-        )}
-
-        {/* Top 5 leaderboard */}
-        {players.length > 0 && (
-          <div className="card-glow rounded-2xl p-4 flex flex-col gap-2">
-            <p className="text-muted-foreground text-xs font-bold mb-1">أفضل اللاعبين</p>
-            {players.slice(0, 5).map((p, i) => (
-              <div key={p.id} className="flex items-center gap-3 py-1.5">
-                <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-sm flex-shrink-0 ${
-                  i === 0 ? 'bg-yellow-400/20 text-yellow-400' :
-                  i === 1 ? 'bg-gray-400/20 text-gray-400' :
-                  i === 2 ? 'bg-orange-400/20 text-orange-400' :
-                  'bg-card text-muted-foreground'
-                }`}>
-                  {i + 1}
-                </span>
-                <span className="flex-1 text-white font-bold text-sm truncate">{p.name}</span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
-                  p.team === 1 ? 'bg-blue-600/20 text-blue-300' : 'bg-purple-600/20 text-purple-300'
-                }`}>
-                  {p.team === 1 ? settings.team1Name : settings.team2Name}
-                </span>
-                <span className="text-yellow-400 font-black text-base w-8 text-left">{p.score}</span>
+        {isFollowers ? (
+          /* ── FOLLOWERS MODE: Individual leaderboard ── */
+          <>
+            {/* Winner spotlight */}
+            {winner && (
+              <div className="card-glow rounded-3xl p-5 border-2 border-yellow-500/40 bg-yellow-500/5 flex flex-col items-center gap-2">
+                <Crown className="w-10 h-10 text-yellow-400" />
+                <p className="text-yellow-400 font-black text-sm">الفائز الأول</p>
+                <p className="text-white font-black text-2xl text-center leading-tight">{winner.name}</p>
+                <div className="flex items-baseline gap-1">
+                  <p className="text-yellow-300 font-black text-5xl">{winner.score}</p>
+                  <p className="text-yellow-400/70 font-bold text-base">نقطة</p>
+                </div>
               </div>
-            ))}
-          </div>
+            )}
+
+            {/* Full leaderboard */}
+            {players.length > 0 && (
+              <div className="card-glow rounded-2xl p-4 flex flex-col gap-2">
+                <p className="text-yellow-400 font-black text-sm mb-1">الترتيب النهائي</p>
+                {players.slice(0, 10).map((p, i) => (
+                  <div key={p.id} className="flex items-center gap-3 py-1.5 border-b border-border/10 last:border-0">
+                    <span className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm flex-shrink-0 ${
+                      i === 0 ? 'bg-yellow-400/25 text-yellow-400' :
+                      i === 1 ? 'bg-gray-400/20 text-gray-300' :
+                      i === 2 ? 'bg-orange-400/20 text-orange-400' :
+                      'bg-card text-muted-foreground'
+                    }`}>
+                      {i + 1}
+                    </span>
+                    <span className="flex-1 text-white font-bold text-base truncate">{p.name}</span>
+                    <div className="text-center">
+                      <p className="text-yellow-400 font-black text-xl">{p.score}</p>
+                      <p className="text-muted-foreground text-xs">نقطة</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {players.length === 0 && (
+              <div className="card-glow rounded-2xl p-8 text-center">
+                <p className="text-muted-foreground font-bold">لا يوجد مشاركون في هذه الجلسة</p>
+              </div>
+            )}
+          </>
+        ) : (
+          /* ── TEAMS MODE: Team vs Team ── */
+          <>
+            {/* Team final scores */}
+            <div className="card-glow rounded-3xl p-5 border-2 border-yellow-500/30">
+              <p className="text-center text-yellow-400 font-black text-sm mb-4">النتيجة النهائية</p>
+              <div className="flex items-stretch gap-3">
+                {/* Team 1 */}
+                <div className={`flex-1 rounded-2xl p-4 flex flex-col items-center gap-2 border-2 ${
+                  t1Wins ? 'border-yellow-400 bg-yellow-400/10' :
+                  tied ? 'border-blue-500/40 bg-blue-600/10' :
+                  'border-blue-600/20 bg-blue-600/5'
+                }`}>
+                  {t1Wins && <Crown className="w-6 h-6 text-yellow-400" />}
+                  <p className="text-blue-200 font-black text-sm text-center">{settings.team1Name}</p>
+                  <p className={`font-black text-5xl ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
+                  <p className="text-muted-foreground text-xs">{t1Count} لاعب</p>
+                </div>
+
+                <div className="flex flex-col items-center justify-center px-1 gap-1">
+                  <span className="text-muted-foreground font-black">vs</span>
+                  {tied && <span className="text-yellow-300 text-xs font-black">تعادل</span>}
+                </div>
+
+                {/* Team 2 */}
+                <div className={`flex-1 rounded-2xl p-4 flex flex-col items-center gap-2 border-2 ${
+                  t2Wins ? 'border-yellow-400 bg-yellow-400/10' :
+                  tied ? 'border-purple-500/40 bg-purple-600/10' :
+                  'border-purple-600/20 bg-purple-600/5'
+                }`}>
+                  {t2Wins && <Crown className="w-6 h-6 text-yellow-400" />}
+                  <p className="text-purple-200 font-black text-sm text-center">{settings.team2Name}</p>
+                  <p className={`font-black text-5xl ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
+                  <p className="text-muted-foreground text-xs">{t2Count} لاعب</p>
+                </div>
+              </div>
+
+              {/* Final verdict */}
+              <div className="mt-4 text-center py-3 rounded-2xl bg-card border border-border">
+                <p className="text-white font-black text-base">
+                  {tied
+                    ? '🤝 التعادل — كلا الفريقين أبلى بلاءً حسناً!'
+                    : `🏆 ${t1Wins ? settings.team1Name : settings.team2Name} يفوز بالتحدي!`
+                  }
+                </p>
+              </div>
+            </div>
+
+            {/* Top individual player */}
+            {winner && (
+              <div className="card-glow rounded-2xl p-4 flex items-center gap-4 border border-yellow-400/20">
+                <div className="w-12 h-12 rounded-xl bg-yellow-400/10 border border-yellow-400/30 flex items-center justify-center flex-shrink-0">
+                  <Crown className="w-6 h-6 text-yellow-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-muted-foreground text-xs">أفضل لاعب فردي</p>
+                  <p className="text-white font-black text-base truncate">{winner.name}</p>
+                  <p className="text-yellow-400 text-xs font-bold">
+                    {winner.team === 1 ? settings.team1Name : settings.team2Name}
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-yellow-400 font-black text-3xl">{winner.score}</p>
+                  <p className="text-muted-foreground text-xs">نقطة</p>
+                </div>
+              </div>
+            )}
+
+            {/* Top 5 leaderboard */}
+            {players.length > 0 && (
+              <div className="card-glow rounded-2xl p-4 flex flex-col gap-2">
+                <p className="text-muted-foreground text-xs font-bold mb-1">أفضل اللاعبين</p>
+                {players.slice(0, 5).map((p, i) => (
+                  <div key={p.id} className="flex items-center gap-3 py-1.5">
+                    <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-sm flex-shrink-0 ${
+                      i === 0 ? 'bg-yellow-400/20 text-yellow-400' :
+                      i === 1 ? 'bg-gray-400/20 text-gray-400' :
+                      i === 2 ? 'bg-orange-400/20 text-orange-400' :
+                      'bg-card text-muted-foreground'
+                    }`}>{i + 1}</span>
+                    <span className="flex-1 text-white font-bold text-sm truncate">{p.name}</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-md ${
+                      p.team === 1 ? 'bg-blue-600/20 text-blue-300' : 'bg-purple-600/20 text-purple-300'
+                    }`}>
+                      {p.team === 1 ? settings.team1Name : settings.team2Name}
+                    </span>
+                    <span className="text-yellow-400 font-black text-base w-8 text-left">{p.score}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
 
         <button

@@ -21,7 +21,6 @@ interface Props {
 }
 
 const LOCAL_PLAYER_NAME = 'أنا (المضيف)';
-const AUTO_ADVANCE_SEC = 4;
 
 const OPTION_COLORS = {
   A: { base: 'border-blue-600/30 bg-blue-600/10', letter: 'bg-blue-600/20 text-blue-300' },
@@ -45,28 +44,19 @@ export function QuestionScreen({
   const [localAnswered, setLocalAnswered] = useState<'A' | 'B' | 'C' | 'D' | null>(null);
   const showResult = localAnswered !== null || showingResult;
   const isLast = questionIndex + 1 >= totalQuestions;
+  const isFollowers = settings.gameMode === 'followers';
 
-  // ── Auto-advance countdown ──
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const hasAutoStartedRef = useRef(false);
-  const onGoToTeamScoreRef = useRef(onGoToTeamScore);
-  onGoToTeamScoreRef.current = onGoToTeamScore;
-
-  // Reset everything on new question
+  // Reset on new question
   useEffect(() => {
     setTimeLeft(settings.questionDuration);
     hasRevealedRef.current = false;
     lastTickRef.current = -1;
     soundPlayedRef.current = false;
-    hasAutoStartedRef.current = false;
     setLocalAnswered(null);
-    setCountdown(null);
-    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
     play('start');
   }, [question.id, settings.questionDuration]);
 
-  // Timer for question duration
+  // Question timer
   useEffect(() => {
     if (showResult) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -89,28 +79,6 @@ export function QuestionScreen({
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [showResult, questionStartTime, settings.questionDuration, onReveal, play]);
 
-  // Auto-advance to team score when result shown
-  useEffect(() => {
-    if (!showResult || hasAutoStartedRef.current) return;
-    hasAutoStartedRef.current = true;
-    setCountdown(AUTO_ADVANCE_SEC);
-    let c = AUTO_ADVANCE_SEC;
-    countdownRef.current = setInterval(() => {
-      c--;
-      if (c <= 0) {
-        clearInterval(countdownRef.current!);
-        countdownRef.current = null;
-        setCountdown(null);
-        onGoToTeamScoreRef.current();
-      } else {
-        setCountdown(c);
-      }
-    }, 1000);
-    return () => {
-      if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
-    };
-  }, [showResult]);
-
   function handleSelectAnswer(key: 'A' | 'B' | 'C' | 'D') {
     if (localAnswered !== null || showingResult) return;
     setLocalAnswered(key);
@@ -121,12 +89,6 @@ export function QuestionScreen({
     }
   }
 
-  function handleManualAdvance() {
-    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
-    setCountdown(null);
-    onGoToTeamScore();
-  }
-
   // Counts
   const answerCount = { A: 0, B: 0, C: 0, D: 0 };
   answers.forEach(a => {
@@ -134,12 +96,17 @@ export function QuestionScreen({
     if (answerCount[k] !== undefined) answerCount[k]++;
   });
 
-  // Team scores
+  // Team scores (for teams mode)
   let t1Score = 0, t2Score = 0;
   players.forEach(p => {
     if (p.team === 1) t1Score += p.score;
     else if (p.team === 2) t2Score += p.score;
   });
+
+  // Live leaderboard (for followers mode)
+  const liveLeaderboard = Array.from(players.values())
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
 
   const totalAnswers = answers.size;
   const isDanger = timeLeft <= 5;
@@ -160,11 +127,15 @@ export function QuestionScreen({
     return `w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg ${OPTION_COLORS[key].letter}`;
   }
 
+  const nextBtnText = isFollowers
+    ? (isLast ? 'عرض النتائج النهائية' : 'إظهار نتيجة اللاعبين')
+    : (isLast ? 'عرض نتيجة الفريقين' : 'إظهار نتيجة الفريقين');
+
   return (
     <div className="min-h-screen bg-electric flex flex-col relative overflow-hidden">
       <div className="w-full max-w-md mx-auto flex flex-col gap-3 p-4 pb-6 relative z-10">
 
-        {/* ── Row 1: Logo + Counter + Timer ── */}
+        {/* Row 1: Logo + Counter + Timer */}
         <div className="flex items-center justify-between pt-2">
           {settings.logoVisible && settings.logoUrl ? (
             <img
@@ -176,11 +147,9 @@ export function QuestionScreen({
           ) : (
             <div className="w-12 flex-shrink-0" />
           )}
-
           <span className="text-muted-foreground text-sm font-bold">
             {questionIndex + 1} / {totalQuestions}
           </span>
-
           <div className={`text-4xl font-black min-w-[3.5rem] text-left leading-none ${
             isDanger && !showResult ? 'timer-danger' : 'text-white'
           }`}>
@@ -188,27 +157,48 @@ export function QuestionScreen({
           </div>
         </div>
 
-        {/* ── Team Scoreboard ── */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
-            t1Score > t2Score ? 'border-blue-400 bg-blue-600/30 shadow-lg shadow-blue-500/20' : 'border-blue-500/40 bg-blue-600/15'
-          }`}>
-            {t1Score > t2Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
-            <p className="text-blue-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team1Name}</p>
-            <p className="text-white font-black text-5xl leading-none">{t1Score}</p>
-            <p className="text-blue-300/60 text-xs font-bold">نقطة</p>
+        {/* Scoreboard — teams mode: 2 columns; followers mode: live leaderboard */}
+        {isFollowers ? (
+          <div className="card-glow rounded-2xl p-3 flex flex-col gap-1.5">
+            <p className="text-muted-foreground text-xs font-bold mb-0.5">صدارة مباشرة</p>
+            {liveLeaderboard.length === 0 ? (
+              <p className="text-muted-foreground/50 text-xs text-center py-1">في انتظار المشاركين...</p>
+            ) : (
+              liveLeaderboard.map((p, i) => (
+                <div key={p.id} className="flex items-center gap-2">
+                  <span className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-xs flex-shrink-0 ${
+                    i === 0 ? 'bg-yellow-400/20 text-yellow-400' :
+                    i === 1 ? 'bg-gray-400/15 text-gray-400' :
+                    'bg-card text-muted-foreground'
+                  }`}>{i + 1}</span>
+                  <span className="flex-1 text-white font-bold text-sm truncate">{p.name}</span>
+                  <span className="text-yellow-400 font-black text-sm">{p.score}</span>
+                </div>
+              ))
+            )}
           </div>
-          <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
-            t2Score > t1Score ? 'border-purple-400 bg-purple-600/30 shadow-lg shadow-purple-500/20' : 'border-purple-500/40 bg-purple-600/15'
-          }`}>
-            {t2Score > t1Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
-            <p className="text-purple-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team2Name}</p>
-            <p className="text-white font-black text-5xl leading-none">{t2Score}</p>
-            <p className="text-purple-300/60 text-xs font-bold">نقطة</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
+              t1Score > t2Score ? 'border-blue-400 bg-blue-600/30 shadow-lg shadow-blue-500/20' : 'border-blue-500/40 bg-blue-600/15'
+            }`}>
+              {t1Score > t2Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
+              <p className="text-blue-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team1Name}</p>
+              <p className="text-white font-black text-5xl leading-none">{t1Score}</p>
+              <p className="text-blue-300/60 text-xs font-bold">نقطة</p>
+            </div>
+            <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
+              t2Score > t1Score ? 'border-purple-400 bg-purple-600/30 shadow-lg shadow-purple-500/20' : 'border-purple-500/40 bg-purple-600/15'
+            }`}>
+              {t2Score > t1Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
+              <p className="text-purple-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team2Name}</p>
+              <p className="text-white font-black text-5xl leading-none">{t2Score}</p>
+              <p className="text-purple-300/60 text-xs font-bold">نقطة</p>
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* ── Timer bar ── */}
+        {/* Timer bar */}
         <div className="flex flex-col gap-1">
           <div className="w-full h-2.5 bg-card rounded-full overflow-hidden border border-border">
             <div
@@ -218,13 +208,10 @@ export function QuestionScreen({
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground/70 font-bold px-0.5">
             <span>{totalAnswers} إجابة</span>
-            {showResult && countdown !== null && (
-              <span className="text-muted-foreground">ينتقل خلال {countdown} ثوانٍ...</span>
-            )}
           </div>
         </div>
 
-        {/* ── Question image ── */}
+        {/* Question image */}
         {question.imageUrl && (
           <div className="rounded-2xl overflow-hidden border border-border bg-card">
             <img src={question.imageUrl} alt="question" className="w-full max-h-44 object-contain"
@@ -232,12 +219,12 @@ export function QuestionScreen({
           </div>
         )}
 
-        {/* ── Question text ── */}
+        {/* Question text */}
         <div className="card-glow rounded-2xl p-5 min-h-[90px] flex items-center justify-center">
           <p className="text-white text-xl font-black text-center leading-relaxed">{question.text}</p>
         </div>
 
-        {/* ── Result banner ── */}
+        {/* Result banner */}
         {showResult && localAnswered !== null && (
           <div className={`rounded-2xl p-4 flex items-center gap-3 border-2 ${
             hostIsCorrect ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-red-500/15 border-red-500/50'
@@ -261,7 +248,7 @@ export function QuestionScreen({
           </div>
         )}
 
-        {/* ── Options ── */}
+        {/* Options */}
         <div className="grid grid-cols-1 gap-2.5">
           {(['A', 'B', 'C', 'D'] as const).map(key => (
             <button key={key} onClick={() => handleSelectAnswer(key)} disabled={showResult}
@@ -277,7 +264,7 @@ export function QuestionScreen({
           ))}
         </div>
 
-        {/* ── Host controls (before answer) ── */}
+        {/* Host controls (before answer revealed) */}
         {!showResult && (
           <div className="grid grid-cols-3 gap-2">
             <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابة وهمية</button>
@@ -286,34 +273,20 @@ export function QuestionScreen({
           </div>
         )}
 
-        {/* ── Auto-advance button (after result) ── */}
+        {/* Manual advance button — shown only after result, NO auto-advance */}
         {showResult && (
           <div className="flex flex-col gap-2 mt-1">
             <div className="grid grid-cols-2 gap-2">
               <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابة وهمية</button>
               <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابات متعددة</button>
             </div>
-
-            {/* Countdown progress bar */}
-            {countdown !== null && (
-              <div className="w-full h-1.5 bg-card rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-blue-500 rounded-full transition-all duration-1000"
-                  style={{ width: `${(countdown / AUTO_ADVANCE_SEC) * 100}%` }}
-                />
-              </div>
-            )}
-
             <button
-              onClick={handleManualAdvance}
+              onClick={onGoToTeamScore}
               data-testid="button-go-to-team-score"
               className="w-full py-5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white text-xl font-black flex items-center justify-center gap-3 active:scale-[0.97] shadow-lg pulse-blue"
             >
               <ArrowLeft className="w-6 h-6" />
-              {isLast ? 'عرض نتيجة الفريقين' : 'التالي — نتيجة الفريقين'}
-              {countdown !== null && countdown > 0 && (
-                <span className="text-base font-bold opacity-75 bg-white/15 rounded-lg px-2 py-0.5">{countdown}</span>
-              )}
+              {nextBtnText}
             </button>
           </div>
         )}
@@ -323,7 +296,9 @@ export function QuestionScreen({
       <div className="fixed bottom-6 left-4 flex flex-col gap-1.5 pointer-events-none z-20" style={{ direction: 'ltr' }}>
         {floatingAnswers.slice(-5).map(fa => (
           <div key={fa.id}
-            className={`float-up-anim flex items-center gap-2 text-white text-sm font-bold px-3 py-1.5 rounded-full shadow-lg ${fa.team === 1 ? 'bg-blue-600/90' : 'bg-purple-600/90'}`}>
+            className={`float-up-anim flex items-center gap-2 text-white text-sm font-bold px-3 py-1.5 rounded-full shadow-lg ${
+              isFollowers ? 'bg-emerald-600/90' : fa.team === 1 ? 'bg-blue-600/90' : 'bg-purple-600/90'
+            }`}>
             <span className="max-w-[100px] truncate">{fa.name}</span>
             <span className="bg-white text-gray-800 rounded-md px-1.5 font-black">{fa.answer}</span>
           </div>
