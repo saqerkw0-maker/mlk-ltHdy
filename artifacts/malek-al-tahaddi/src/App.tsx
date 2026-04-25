@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LogOut, X, Crown, Users, ChevronLeft } from 'lucide-react';
 import { useGame } from './hooks/useGame';
+import { setupAudioUnlock } from './utils/audioUnlock';
 import { useTikFinity } from './hooks/useTikFinity';
 import { HomeScreen } from './pages/HomeScreen';
 import { SettingsScreen } from './pages/SettingsScreen';
@@ -239,6 +240,9 @@ export default function App() {
   } = useGame();
 
   const tikfinity = useTikFinity(submitAnswer);
+
+  // Unlock Web Audio + Speech Synthesis on first user gesture (mobile fix)
+  useEffect(() => setupAudioUnlock(), []);
 
   useEffect(() => {
     document.title = settings.competitionName || 'ملك التحدي';

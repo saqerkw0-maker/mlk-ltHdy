@@ -41,9 +41,8 @@ export interface GameSettings {
   sfxEnabled: boolean;
   soundVolume: number;
   customSfx: Partial<Record<SfxEvent, string>>;
-  voiceStyle: 'default' | 'gulf-male' | 'gulf-energetic';
-  voiceSource: 'browser' | 'file' | 'recording';
-  customVoiceData: string;
+  voiceStyle: 'gulf-energetic' | 'gulf-calm' | 'formal';
+  speechEnabled: boolean;
   team1Name: string;
   team2Name: string;
   logoUrl: string;

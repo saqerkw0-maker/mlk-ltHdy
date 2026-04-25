@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { ArrowLeft, Trophy, Zap, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 import { useSound } from '../hooks/useSound';
+import { announcePhrase } from '../utils/arabicSpeech';
 
 // Dynamic font size based on name length and rank position
 function rankNameSize(rank: number, len: number): string {
@@ -55,78 +56,6 @@ const SPEED_CONFIG = [
   { icon: '💨', label: 'الرابع', rowBg: 'bg-blue-500/12',   border: 'border-blue-400/30',   nameText: 'text-blue-100',   timeText: 'text-blue-300',   scoreText: 'text-blue-200'   },
   { icon: '⭐', label: 'الخامس', rowBg: 'bg-purple-500/12', border: 'border-purple-400/30', nameText: 'text-purple-100', timeText: 'text-purple-300', scoreText: 'text-purple-200' },
 ];
-
-// ── Arabic voice announcement ──
-type VoiceStyle = 'default' | 'gulf-male' | 'gulf-energetic';
-
-/** Pick the best Arabic voice: prefer ar-SA (Gulf/Saudi), then any ar-* voice */
-function getBestArabicVoice(preferMale: boolean): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices();
-  const arSA  = voices.filter(v => v.lang === 'ar-SA' || v.lang === 'ar_SA');
-  const arAny = voices.filter(v => v.lang.startsWith('ar'));
-  const pool  = arSA.length > 0 ? arSA : arAny;
-  if (pool.length === 0) return null;
-
-  if (preferMale) {
-    const maleKeys = ['maged', 'majed', 'naayf', 'naif', 'omar', 'fahad', 'male', 'man'];
-    const maleVoice = pool.find(v => maleKeys.some(k => v.name.toLowerCase().includes(k)));
-    if (maleVoice) return maleVoice;
-  }
-  return pool[0];
-}
-
-function announceArabic(winnerName: string, style: VoiceStyle = 'default') {
-  try {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-
-    const cfg: Record<VoiceStyle, { text: string; rate: number; pitch: number; preferMale: boolean }> = {
-      'default': {
-        text: `الأسرع في الإجابة هو ${winnerName}`,
-        rate: 0.82,
-        pitch: 1.05,
-        preferMale: false,
-      },
-      'gulf-male': {
-        text: `الأسرع في الإجابة هو ${winnerName}`,
-        rate: 0.73,
-        pitch: 0.87,
-        preferMale: true,
-      },
-      'gulf-energetic': {
-        text: `يا جماعة! الأسرع في الإجابة هو ${winnerName}! مبروك!`,
-        rate: 0.93,
-        pitch: 1.18,
-        preferMale: false,
-      },
-    };
-
-    const { text, rate, pitch, preferMale } = cfg[style] ?? cfg['default'];
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang   = 'ar-SA';
-    utterance.rate   = rate;
-    utterance.pitch  = pitch;
-    utterance.volume = 1;
-
-    // Assign best available voice; if voices not loaded yet, try after a short delay
-    const doSpeak = () => {
-      const voice = getBestArabicVoice(preferMale);
-      if (voice) utterance.voice = voice;
-      window.speechSynthesis.speak(utterance);
-    };
-
-    if (window.speechSynthesis.getVoices().length > 0) {
-      doSpeak();
-    } else {
-      window.speechSynthesis.onvoiceschanged = () => {
-        window.speechSynthesis.onvoiceschanged = null;
-        doSpeak();
-      };
-      // Fallback if onvoiceschanged never fires (some browsers)
-      setTimeout(doSpeak, 400);
-    }
-  } catch {}
-}
 
 // ── Get fastest player (deduplicated, with answeredAt) ──
 function getFastest(players: Map<string, Player>): Player | null {
@@ -331,46 +260,26 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
   const isTeams = settings.gameMode !== 'followers';
   const { play } = useSound(settings);
 
-  // SFX + voice announcement for fastest player
-  const customAudioRef = useRef<HTMLAudioElement | null>(null);
-
+  // ① SFX then ② enthusiastic phrase (no player names)
   useEffect(() => {
     if (!settings.soundEnabled) return;
     const fastest = getFastest(players);
     if (!fastest) return;
 
-    // ① SFX fires first (dramatic reveal sound)
-    const sfxDelay = setTimeout(() => play('fastestReveal'), 600);
-
-    // ② Voice fires after the SFX build-up (~1s into the SFX)
-    const voiceDelay = setTimeout(() => {
-      const voiceSource    = settings.voiceSource    ?? 'browser';
-      const customVoiceData = settings.customVoiceData ?? '';
-
-      if (voiceSource !== 'browser' && customVoiceData) {
-        const audio = new Audio(customVoiceData);
-        audio.volume = Math.max(0, Math.min(1, settings.soundVolume ?? 0.72));
-        customAudioRef.current = audio;
-        audio.play().catch(() =>
-          announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle)
+    const sfxTimer   = setTimeout(() => play('fastestReveal'), 600);
+    const speechTimer = setTimeout(() => {
+      if (settings.speechEnabled) {
+        announcePhrase(
+          'fastestReveal',
+          settings.voiceStyle ?? 'gulf-energetic',
+          settings.soundVolume ?? 0.72,
         );
-        audio.onended = () => {
-          setTimeout(() =>
-            announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle)
-          , 150);
-        };
-      } else {
-        announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
       }
-    }, 1500);
+    }, 1550);
 
     return () => {
-      clearTimeout(sfxDelay);
-      clearTimeout(voiceDelay);
-      if (customAudioRef.current) {
-        customAudioRef.current.pause();
-        customAudioRef.current = null;
-      }
+      clearTimeout(sfxTimer);
+      clearTimeout(speechTimer);
       try { window.speechSynthesis?.cancel(); } catch {}
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps

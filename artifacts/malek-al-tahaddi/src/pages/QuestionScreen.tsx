@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { CheckCircle, XCircle, ArrowLeft } from 'lucide-react';
 import type { Question, Player, GameSettings } from '../types';
 import { useSound } from '../hooks/useSound';
+import { announcePhrase } from '../utils/arabicSpeech';
 
 interface Props {
   question: Question;
@@ -55,6 +56,24 @@ export function QuestionScreen({
     setLocalAnswered(null);
     play('roundStart');
   }, [question.id, settings.questionDuration]);
+
+  // Speech phrase on reveal
+  const speechFiredRef = useRef(false);
+  useEffect(() => {
+    if (!showResult) return;
+    if (speechFiredRef.current) return;
+    speechFiredRef.current = true;
+    if (!settings.soundEnabled || !settings.speechEnabled) return;
+    // Determine if majority answered correctly
+    let correct = 0, total = 0;
+    answers.forEach(a => { total++; if (a.answer === question.correct) correct++; });
+    const event = total === 0
+      ? 'timeUp'
+      : correct / total >= 0.5 ? 'correct' : 'timeUp';
+    setTimeout(() =>
+      announcePhrase(event, settings.voiceStyle ?? 'gulf-energetic', settings.soundVolume ?? 0.72)
+    , 400);
+  }, [showResult]);
 
   // Question timer
   useEffect(() => {

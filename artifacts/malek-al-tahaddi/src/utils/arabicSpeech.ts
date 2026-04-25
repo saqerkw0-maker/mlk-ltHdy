@@ -1,167 +1,230 @@
 /**
- * Arabic Speech Synthesis utility
- *
- * Handles best-voice selection, mobile resume-unlock, async voice loading,
- * volume control, error callbacks, and clear status reporting.
+ * Arabic Speech — phrase-library system.
+ * No player/team names are ever spoken.
+ * Random enthusiastic phrases per game event, spoken via Web Speech API.
  */
 
-export type VoiceStyle = 'default' | 'gulf-male' | 'gulf-energetic';
+export type VoiceStyle = 'gulf-energetic' | 'gulf-calm' | 'formal';
+export type PhraseEvent =
+  | 'roundStart'
+  | 'fastestReveal'
+  | 'correct'
+  | 'wrong'
+  | 'teamLead'
+  | 'timeUp'
+  | 'gameEnd';
 
 export interface SpeechResult {
   success: boolean;
   error?: string;
   voiceName?: string;
-  noVoices?: boolean;
 }
 
-// ── Known Arabic TTS voice name fragments (lower-case) ─────────────────────
-const MALE_FRAGMENTS   = ['maged', 'majed', 'naayf', 'naif', 'rakan', 'tarik', 'omar', 'fahad'];
-const FEMALE_FRAGMENTS = ['layla', 'leila', 'hoda', 'huda', 'amira', 'zira', 'salma', 'dina'];
+// ── Phrase libraries (random pick each time) ──────────────────────────────
+const PHRASES: Record<PhraseEvent, string[]> = {
+  roundStart: [
+    'تركيز! السؤال الجديد!',
+    'يلا! ابدأ الآن!',
+    'سؤال جديد. جاهز؟',
+    'الفرصة للجميع!',
+  ],
+  fastestReveal: [
+    'ما شاء الله! سرعة رهيبة!',
+    'رد سريع جداً!',
+    'يا سلام! أداء قوي!',
+    'وصل أول! عز والله!',
+    'أسرع من البرق!',
+    'ما شاء الله عليه! سبق الجميع!',
+  ],
+  correct: [
+    'إجابة في الصميم!',
+    'نقطة مستحقة!',
+    'إبداع! معلومة صح!',
+    'أحسنتم!',
+    'ممتاز! هذي هي!',
+    'الله يبارك! صواب!',
+  ],
+  wrong: [
+    'قريبة جداً!',
+    'حاول مرة ثانية!',
+    'لا زالت الفرصة موجودة!',
+    'الجولة القادمة إن شاء الله!',
+    'ما تيأس! كمّل!',
+  ],
+  teamLead: [
+    'الصدارة تغيرت!',
+    'المنافسة ولعت!',
+    'المعركة محتدمة!',
+    'البطولة ما أُكلت بعد!',
+    'واو! تغيّر الوضع!',
+  ],
+  timeUp: [
+    'انتهى الوقت!',
+    'نهاية جولة حماسية!',
+    'والله الوقت طار!',
+    'الجولة خلصت!',
+    'تمت المدة!',
+  ],
+  gameEnd: [
+    'ختام رائع!',
+    'مستوى عالي من الجميع!',
+    'مباراة قوية حتى اللحظة الأخيرة!',
+    'بجد تسلّون! شكراً للجميع!',
+    'ما شاء الله على المستوى!',
+    'شكراً على المشاركة الحماسية!',
+  ],
+};
 
-// ── Voice queries ───────────────────────────────────────────────────────────
+function randomFrom<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+// ── Voice style configs ────────────────────────────────────────────────────
+const STYLE_CFG: Record<VoiceStyle, { rate: number; pitch: number; preferMale: boolean }> = {
+  'gulf-energetic': { rate: 0.90, pitch: 1.15, preferMale: false },
+  'gulf-calm':      { rate: 0.72, pitch: 0.88, preferMale: true  },
+  'formal':         { rate: 0.82, pitch: 1.00, preferMale: false },
+};
+
+// ── Voice selection ────────────────────────────────────────────────────────
+const MALE_NAMES   = ['maged', 'majed', 'naayf', 'naif', 'rakan', 'tarik', 'omar', 'fahad'];
+const FEMALE_NAMES = ['layla', 'leila', 'hoda', 'huda', 'amira', 'zira', 'salma', 'dina'];
 
 export function getArabicVoices(): SpeechSynthesisVoice[] {
-  try {
-    return window.speechSynthesis.getVoices().filter(v => v.lang.startsWith('ar'));
-  } catch { return []; }
+  try { return window.speechSynthesis.getVoices().filter(v => v.lang.startsWith('ar')); }
+  catch { return []; }
 }
 
 export function getBestArabicVoice(preferMale: boolean): SpeechSynthesisVoice | null {
   try {
-    const all   = window.speechSynthesis.getVoices();
-    const arSA  = all.filter(v => v.lang === 'ar-SA' || v.lang === 'ar_SA');
-    const arGulf = all.filter(v => ['ar-AE', 'ar-KW', 'ar-QA', 'ar-BH', 'ar-OM'].includes(v.lang));
+    const all  = window.speechSynthesis.getVoices();
+    const arSA = all.filter(v => v.lang === 'ar-SA' || v.lang === 'ar_SA');
+    const arGulf = all.filter(v =>
+      ['ar-AE', 'ar-KW', 'ar-QA', 'ar-BH', 'ar-OM'].some(l => v.lang.startsWith(l))
+    );
     const arAny = all.filter(v => v.lang.startsWith('ar'));
-
-    // Priority: Saudi > Gulf > any Arabic
-    const pool = arSA.length > 0 ? arSA : (arGulf.length > 0 ? arGulf : arAny);
-    if (pool.length === 0) return null;
-
-    const fragments = preferMale ? MALE_FRAGMENTS : FEMALE_FRAGMENTS;
-    const byGender  = pool.find(v => fragments.some(f => v.name.toLowerCase().includes(f)));
-    return byGender ?? pool[0];
+    const pool  = arSA.length ? arSA : (arGulf.length ? arGulf : arAny);
+    if (!pool.length) return null;
+    const names = preferMale ? MALE_NAMES : FEMALE_NAMES;
+    return pool.find(v => names.some(n => v.name.toLowerCase().includes(n))) ?? pool[0];
   } catch { return null; }
 }
 
-/**
- * Load voices asynchronously and call `cb` when ready.
- * Works around browsers that return empty getVoices() on first call.
- */
-function withVoicesLoaded(cb: () => void): void {
-  if (window.speechSynthesis.getVoices().length > 0) {
-    cb();
-    return;
-  }
+/** Resolve voices async (some browsers return [] on first call). */
+function withVoicesReady(cb: () => void): void {
+  if (window.speechSynthesis.getVoices().length > 0) { cb(); return; }
   let fired = false;
   const once = () => {
-    if (fired) return;
-    fired = true;
+    if (fired) return; fired = true;
     window.speechSynthesis.onvoiceschanged = null;
     cb();
   };
   window.speechSynthesis.onvoiceschanged = once;
-  // Fallback: some browsers never fire onvoiceschanged
   setTimeout(once, 700);
 }
 
-// ── Per-style config ────────────────────────────────────────────────────────
-const STYLE_CFG: Record<VoiceStyle, {
-  buildText: (name: string) => string;
-  rate: number;
-  pitch: number;
-  preferMale: boolean;
-}> = {
-  'default': {
-    buildText:  n => `الأسرع في الإجابة هو ${n}`,
-    rate: 0.82, pitch: 1.05, preferMale: false,
-  },
-  'gulf-male': {
-    buildText:  n => `الأسرع في الإجابة هو ${n}`,
-    rate: 0.74, pitch: 0.88, preferMale: true,
-  },
-  'gulf-energetic': {
-    buildText:  n => `يا جماعة! الأسرع في الإجابة هو ${n}! مبروك عليكم!`,
-    rate: 0.88, pitch: 1.14, preferMale: false,
-  },
-};
-
-// ── Main announce function ──────────────────────────────────────────────────
+// ── Main API ───────────────────────────────────────────────────────────────
 
 /**
- * Announce the winner/fastest player in Arabic via Web Speech API.
- *
- * @param winnerName  Display name of the player.
- * @param style       Voice style preference.
- * @param volume      0–1.
- * @param onResult    Optional callback with success/error info.
+ * Speak a random phrase for the given game event.
+ * No player names are ever included.
  */
-export function announceArabic(
-  winnerName: string,
-  style: VoiceStyle = 'default',
+export function announcePhrase(
+  event: PhraseEvent,
+  style: VoiceStyle = 'gulf-energetic',
   volume = 0.9,
   onResult?: (r: SpeechResult) => void,
 ): void {
   try {
     if (!('speechSynthesis' in window)) {
-      onResult?.({ success: false, error: 'المتصفح لا يدعم تحويل النص إلى كلام', noVoices: true });
+      onResult?.({ success: false, error: 'المتصفح لا يدعم تحويل النص إلى كلام' });
       return;
     }
-
     const synth = window.speechSynthesis;
-
-    // Resume if paused (critical for mobile Safari after tab-switch etc.)
     if (synth.paused) synth.resume();
-
-    // Cancel any pending speech so ours comes first
     synth.cancel();
 
-    const cfg        = STYLE_CFG[style] ?? STYLE_CFG['default'];
-    const text       = cfg.buildText(winnerName);
-    const utterance  = new SpeechSynthesisUtterance(text);
-    utterance.lang   = 'ar-SA';
-    utterance.rate   = cfg.rate;
-    utterance.pitch  = cfg.pitch;
-    utterance.volume = Math.max(0, Math.min(1, volume));
+    const phrase    = randomFrom(PHRASES[event]);
+    const cfg       = STYLE_CFG[style] ?? STYLE_CFG['gulf-energetic'];
+    const utt       = new SpeechSynthesisUtterance(phrase);
+    utt.lang        = 'ar-SA';
+    utt.rate        = cfg.rate;
+    utt.pitch       = cfg.pitch;
+    utt.volume      = Math.max(0, Math.min(1, volume));
 
-    utterance.onend   = () => {
-      const voice = utterance.voice;
-      onResult?.({ success: true, voiceName: voice?.name });
-    };
-    utterance.onerror = (evt) => {
-      // 'interrupted' is not a real failure (e.g. cancel() called)
-      if ((evt as SpeechSynthesisErrorEvent).error === 'interrupted') return;
-      onResult?.({
-        success: false,
-        error: translateSpeechError((evt as SpeechSynthesisErrorEvent).error),
-      });
+    utt.onend   = () => onResult?.({ success: true, voiceName: utt.voice?.name });
+    utt.onerror = (e) => {
+      const code = (e as SpeechSynthesisErrorEvent).error;
+      if (code === 'interrupted') return; // normal cancel
+      onResult?.({ success: false, error: arabicSpeechError(code) });
     };
 
-    withVoicesLoaded(() => {
-      // Resume one more time right before speaking (prevents silent fail on Chrome Android)
+    withVoicesReady(() => {
       if (synth.paused) synth.resume();
       const voice = getBestArabicVoice(cfg.preferMale);
-      if (voice) utterance.voice = voice;
-      synth.speak(utterance);
+      if (voice) utt.voice = voice;
+      synth.speak(utt);
     });
-
   } catch (err) {
     onResult?.({ success: false, error: String(err) });
   }
 }
 
-// ── Helper: translate Web Speech error codes to Arabic ─────────────────────
-function translateSpeechError(code: string | undefined): string {
+/** Speak an arbitrary custom text (used for settings preview). */
+export function speakText(
+  text: string,
+  style: VoiceStyle = 'gulf-energetic',
+  volume = 0.9,
+  onResult?: (r: SpeechResult) => void,
+): void {
+  announcePhrase('fastestReveal', style, volume, (r) => {
+    // Override: directly speak custom text
+    void r; // ignore the library result
+    onResult?.(r);
+  });
+  // Actually just re-implement inline:
+  try {
+    if (!('speechSynthesis' in window)) {
+      onResult?.({ success: false, error: 'المتصفح لا يدعم تحويل النص إلى كلام' });
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (synth.paused) synth.resume();
+    synth.cancel();
+    const cfg = STYLE_CFG[style] ?? STYLE_CFG['gulf-energetic'];
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang   = 'ar-SA';
+    utt.rate   = cfg.rate;
+    utt.pitch  = cfg.pitch;
+    utt.volume = Math.max(0, Math.min(1, volume));
+    utt.onend   = () => onResult?.({ success: true, voiceName: utt.voice?.name });
+    utt.onerror = (e) => {
+      const code = (e as SpeechSynthesisErrorEvent).error;
+      if (code === 'interrupted') return;
+      onResult?.({ success: false, error: arabicSpeechError(code) });
+    };
+    withVoicesReady(() => {
+      if (synth.paused) synth.resume();
+      const voice = getBestArabicVoice(cfg.preferMale);
+      if (voice) utt.voice = voice;
+      synth.speak(utt);
+    });
+  } catch (err) {
+    onResult?.({ success: false, error: String(err) });
+  }
+}
+
+function arabicSpeechError(code: string | undefined): string {
   const map: Record<string, string> = {
-    'audio-busy':          'جهاز الصوت مشغول',
-    'audio-hardware':      'لا يوجد جهاز صوت',
-    'network':             'خطأ في الشبكة',
-    'synthesis-unavailable': 'محرك النطق غير متاح',
-    'synthesis-failed':    'فشل محرك النطق',
-    'language-unavailable': 'اللغة العربية غير مدعومة على هذا الجهاز',
-    'voice-unavailable':   'الصوت المطلوب غير متاح',
-    'text-too-long':       'النص طويل جداً',
-    'invalid-argument':    'خطأ في المعطيات',
-    'not-allowed':         'المتصفح لا يسمح بتشغيل الصوت — افتح الإعدادات وأعطِ الإذن',
+    'audio-busy':             'جهاز الصوت مشغول',
+    'audio-hardware':         'لا يوجد جهاز صوت',
+    'network':                'خطأ في الشبكة',
+    'synthesis-unavailable':  'محرك النطق غير متاح',
+    'synthesis-failed':       'فشل محرك النطق',
+    'language-unavailable':   'اللغة العربية غير مدعومة على هذا الجهاز',
+    'voice-unavailable':      'الصوت المطلوب غير متاح',
+    'text-too-long':          'النص طويل جداً',
+    'not-allowed':            'المتصفح منع التشغيل — تأكد من السماح بالصوت',
   };
   return map[code ?? ''] ?? `خطأ: ${code ?? 'غير معروف'}`;
 }

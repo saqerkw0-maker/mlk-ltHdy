@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Trophy, RotateCcw, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 import { useSound } from '../hooks/useSound';
+import { announcePhrase } from '../utils/arabicSpeech';
 
 function winnerChampSize(name: string): string {
   const len = name.length;
@@ -37,6 +38,11 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
 
   useEffect(() => {
     play('gameEnd');
+    if (settings.soundEnabled && settings.speechEnabled) {
+      setTimeout(() =>
+        announcePhrase('gameEnd', settings.voiceStyle ?? 'gulf-energetic', settings.soundVolume ?? 0.72)
+      , 2200);
+    }
   }, []);
 
   // Teams mode calculations
