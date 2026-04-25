@@ -29,12 +29,14 @@ function teamChampSize(name: string): string {
 interface Props {
   players: Player[];
   settings: GameSettings;
+  groupTurnTeamWins: { 1: number; 2: number };
   onRestart: () => void;
 }
 
-export function FinalScreen({ players, settings, onRestart }: Props) {
+export function FinalScreen({ players, settings, groupTurnTeamWins, onRestart }: Props) {
   const { play } = useSound(settings);
   const isFollowers = settings.gameMode === 'followers';
+  const isGroupTurn = settings.gameMode === 'group-turn';
 
   useEffect(() => {
     play('gameEnd');
@@ -45,12 +47,17 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
     }
   }, []);
 
-  // Teams mode calculations
+  // Team score calculations — group-turn uses team wins counter; teams mode sums player scores
   let t1Score = 0, t2Score = 0, t1Count = 0, t2Count = 0;
-  players.forEach(p => {
-    if (p.team === 1) { t1Score += p.score; t1Count++; }
-    else if (p.team === 2) { t2Score += p.score; t2Count++; }
-  });
+  if (isGroupTurn) {
+    t1Score = groupTurnTeamWins[1];
+    t2Score = groupTurnTeamWins[2];
+  } else {
+    players.forEach(p => {
+      if (p.team === 1) { t1Score += p.score; t1Count++; }
+      else if (p.team === 2) { t2Score += p.score; t2Count++; }
+    });
+  }
   const t1Wins = t1Score > t2Score;
   const t2Wins = t2Score > t1Score;
   const tied = t1Score === t2Score;
@@ -146,7 +153,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                   {t1Wins && <Crown className="w-6 h-6 text-yellow-400" />}
                   <p className={`name-champ text-blue-100 text-center ${teamChampSize(settings.team1Name)}`}>{settings.team1Name}</p>
                   <p className={`font-black text-5xl ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
-                  <p className="text-muted-foreground text-xs">{t1Count} لاعب</p>
+                  <p className="text-muted-foreground text-xs">{isGroupTurn ? 'سؤال' : `${t1Count} لاعب`}</p>
                 </div>
 
                 <div className="flex flex-col items-center justify-center px-1 gap-1">
@@ -163,7 +170,7 @@ export function FinalScreen({ players, settings, onRestart }: Props) {
                   {t2Wins && <Crown className="w-6 h-6 text-yellow-400" />}
                   <p className={`name-champ text-purple-100 text-center ${teamChampSize(settings.team2Name)}`}>{settings.team2Name}</p>
                   <p className={`font-black text-5xl ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
-                  <p className="text-muted-foreground text-xs">{t2Count} لاعب</p>
+                  <p className="text-muted-foreground text-xs">{isGroupTurn ? 'سؤال' : `${t2Count} لاعب`}</p>
                 </div>
               </div>
 

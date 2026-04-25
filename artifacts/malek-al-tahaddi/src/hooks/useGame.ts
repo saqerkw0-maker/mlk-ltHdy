@@ -98,6 +98,7 @@ export function useGame() {
 
   const [questionBanks, setQuestionBanksState] = useState<QuestionBank[]>(() => loadPersistedBanks().banks);
   const [activeBankId, setActiveBankIdState] = useState<string>(() => loadPersistedBanks().activeBankId);
+  const [groupTurnTeamWins, setGroupTurnTeamWins] = useState<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -110,6 +111,8 @@ export function useGame() {
 
   // Prevent double score calculation (timer expiry + manual button both calling calcScores)
   const scoresCalcIndexRef = useRef(-1);
+  // Prevent double team-win award per question in group-turn mode
+  const teamWinAwardedRef = useRef(-1);
 
   // Track which player IDs have already answered the CURRENT question (clears between questions)
   const answeredThisQuestionRef = useRef<Set<string>>(new Set());
@@ -214,10 +217,12 @@ export function useGame() {
     setAnswers(new Map());
     setShowingResult(false);
     setManualCorrectAnswer(null);
+    setGroupTurnTeamWins({ 1: 0, 2: 0 });
     setScreen('question');
     setQuestionStartTime(Date.now());
     teamCounterRef.current = { 1: 0, 2: 0 };
     scoresCalcIndexRef.current = -1;
+    teamWinAwardedRef.current = -1;
     answeredThisQuestionRef.current = new Set();
   }, [questions, settings]);
 
@@ -383,15 +388,25 @@ export function useGame() {
     const idx = currentIndexRef.current;
     const currentQ = activeQuestionsRef.current[idx];
     if (!currentQ) return;
+    const isGroupTurnMode = settingsRef.current.gameMode === 'group-turn';
+    const activeTurnTeamNow: 1 | 2 = idx % 2 === 0 ? 1 : 2;
+
     setManualCorrectAnswer(selectedAnswer);
     setShowingResult(true);
-    if (scoresCalcIndexRef.current !== idx) {
-      scoresCalcIndexRef.current = idx;
-      const snap = new Map(answersRef.current);
-      const teamFilter = settingsRef.current.gameMode === 'group-turn'
-        ? ((idx % 2 === 0 ? 1 : 2) as 1 | 2)
-        : undefined;
-      setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter, selectedAnswer));
+
+    // Always recalculate individual player scores with admin-selected answer
+    scoresCalcIndexRef.current = idx;
+    const snap = new Map(answersRef.current);
+    const teamFilter = isGroupTurnMode ? activeTurnTeamNow : undefined;
+    setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter, selectedAnswer));
+
+    // In group-turn mode: award +1 directly to the active team (once per question)
+    if (isGroupTurnMode && teamWinAwardedRef.current !== idx) {
+      teamWinAwardedRef.current = idx;
+      setGroupTurnTeamWins(prev => ({
+        ...prev,
+        [activeTurnTeamNow]: prev[activeTurnTeamNow] + 1,
+      }));
     }
   }, []);
 
@@ -423,7 +438,6 @@ export function useGame() {
     setManualCorrectAnswer(null);
     setQuestionStartTime(Date.now());
     setScreen('question');
-    // Reset per-question tracking for new question
     answeredThisQuestionRef.current = new Set();
   }, []);
 
@@ -448,10 +462,12 @@ export function useGame() {
     setAnswers(new Map());
     setShowingResult(false);
     setManualCorrectAnswer(null);
+    setGroupTurnTeamWins({ 1: 0, 2: 0 });
     setActiveQuestions([]);
     setFloatingAnswers([]);
     teamCounterRef.current = { 1: 0, 2: 0 };
     scoresCalcIndexRef.current = -1;
+    teamWinAwardedRef.current = -1;
     answeredThisQuestionRef.current = new Set();
   }, []);
 
@@ -483,6 +499,7 @@ export function useGame() {
     questionStartTime,
     showingResult,
     manualCorrectAnswer,
+    groupTurnTeamWins,
     floatingAnswers,
     settings, setSettings,
     startGame,

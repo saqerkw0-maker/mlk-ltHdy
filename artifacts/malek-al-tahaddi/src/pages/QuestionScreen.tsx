@@ -12,6 +12,7 @@ interface Props {
   answers: Map<string, { answer: string; answeredAt: number }>;
   showingResult: boolean;
   manualCorrectAnswer: string | null;
+  groupTurnTeamWins: { 1: number; 2: number };
   questionStartTime: number;
   settings: GameSettings;
   floatingAnswers: { id: string; name: string; answer: string; team: 1 | 2 }[];
@@ -35,7 +36,7 @@ const OPTION_COLORS = {
 
 export function QuestionScreen({
   question, questionIndex, totalQuestions, players, answers,
-  showingResult, manualCorrectAnswer, questionStartTime, settings, floatingAnswers, activeTurnTeam,
+  showingResult, manualCorrectAnswer, groupTurnTeamWins, questionStartTime, settings, floatingAnswers, activeTurnTeam,
   onReveal, onNextDirect, onAdminSelectAnswer, onSimulateFake, onSimulateMultiple, onSubmitAnswer,
 }: Props) {
   const { play } = useSound(settings);
@@ -128,12 +129,17 @@ export function QuestionScreen({
     if (answerCount[k] !== undefined) answerCount[k]++;
   });
 
-  // Team scores (for teams mode)
+  // Team scores — in group-turn mode use the direct team wins counter; in teams mode sum player scores
   let t1Score = 0, t2Score = 0;
-  players.forEach(p => {
-    if (p.team === 1) t1Score += p.score;
-    else if (p.team === 2) t2Score += p.score;
-  });
+  if (isGroupTurn) {
+    t1Score = groupTurnTeamWins[1];
+    t2Score = groupTurnTeamWins[2];
+  } else {
+    players.forEach(p => {
+      if (p.team === 1) t1Score += p.score;
+      else if (p.team === 2) t2Score += p.score;
+    });
+  }
 
   // Live leaderboard (for followers mode)
   const liveLeaderboard = Array.from(players.values())

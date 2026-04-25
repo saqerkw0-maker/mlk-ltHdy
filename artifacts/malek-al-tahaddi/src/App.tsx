@@ -26,13 +26,19 @@ function buildRecord(
   settings: { gameMode: 'teams' | 'followers' | 'group-turn'; competitionName: string; team1Name: string; team2Name: string },
   questionsPlayed: number,
   totalQuestions: number,
+  groupTurnTeamWins?: { 1: number; 2: number },
 ): CompetitionRecord {
   const allPlayers = Array.from(players.values()).sort((a, b) => b.score - a.score);
   let t1Score = 0, t2Score = 0;
-  allPlayers.forEach(p => {
-    if (p.team === 1) t1Score += p.score;
-    else t2Score += p.score;
-  });
+  if (settings.gameMode === 'group-turn' && groupTurnTeamWins) {
+    t1Score = groupTurnTeamWins[1];
+    t2Score = groupTurnTeamWins[2];
+  } else {
+    allPlayers.forEach(p => {
+      if (p.team === 1) t1Score += p.score;
+      else t2Score += p.score;
+    });
+  }
 
   let winner = '';
   if (settings.gameMode === 'teams' || settings.gameMode === 'group-turn') {
@@ -225,6 +231,7 @@ export default function App() {
     questionStartTime,
     showingResult,
     manualCorrectAnswer,
+    groupTurnTeamWins,
     floatingAnswers,
     settings, setSettings,
     startGame,
@@ -265,7 +272,7 @@ export default function App() {
   // Saves a record then resets
   function saveAndReset() {
     if (players.size > 0) {
-      const rec = buildRecord(players, settings, currentQuestionIndex + 1, activeQuestions.length);
+      const rec = buildRecord(players, settings, currentQuestionIndex + 1, activeQuestions.length, groupTurnTeamWins);
       saveRecord(rec);
     }
     resetGame();
@@ -274,7 +281,7 @@ export default function App() {
   // Saves a record then goes to final screen
   function saveAndGoFinal() {
     if (players.size > 0) {
-      const rec = buildRecord(players, settings, activeQuestions.length, activeQuestions.length);
+      const rec = buildRecord(players, settings, activeQuestions.length, activeQuestions.length, groupTurnTeamWins);
       saveRecord(rec);
     }
     setShowSummary(false);
@@ -412,6 +419,7 @@ export default function App() {
           answers={answers}
           showingResult={showingResult}
           manualCorrectAnswer={manualCorrectAnswer}
+          groupTurnTeamWins={groupTurnTeamWins}
           questionStartTime={questionStartTime}
           settings={settings}
           floatingAnswers={floatingAnswers}
@@ -447,6 +455,7 @@ export default function App() {
         <FinalScreen
           players={getLeaderboard()}
           settings={settings}
+          groupTurnTeamWins={groupTurnTeamWins}
           onRestart={resetGame}
         />
       )}
