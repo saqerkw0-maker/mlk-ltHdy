@@ -101,8 +101,14 @@ export function useGame() {
   activeQuestionsRef.current = activeQuestions;
   const currentIndexRef = useRef(currentQuestionIndex);
   currentIndexRef.current = currentQuestionIndex;
+
   // Prevent double score calculation (timer expiry + manual button both calling calcScores)
   const scoresCalcIndexRef = useRef(-1);
+
+  // Track which player IDs have already answered the CURRENT question (clears between questions)
+  const answeredThisQuestionRef = useRef<Set<string>>(new Set());
+
+  const teamCounterRef = useRef<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
 
   useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]);
   useEffect(() => { saveBanks(questionBanks); }, [questionBanks]);
@@ -193,8 +199,6 @@ export function useGame() {
     ));
   }, [activeBankId]);
 
-  const teamCounterRef = useRef<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
-
   const startGame = useCallback(() => {
     const shuffled = [...questions].sort(() => Math.random() - 0.5);
     const selected = shuffled.slice(0, Math.min(settings.totalQuestions, shuffled.length));
@@ -207,6 +211,7 @@ export function useGame() {
     setQuestionStartTime(Date.now());
     teamCounterRef.current = { 1: 0, 2: 0 };
     scoresCalcIndexRef.current = -1;
+    answeredThisQuestionRef.current = new Set();
   }, [questions, settings]);
 
   const submitAnswer = useCallback((submission: AnswerSubmission) => {
@@ -214,6 +219,15 @@ export function useGame() {
     const pid = playerName.toLowerCase().replace(/\s/g, '_');
     const isFollowersMode = settingsRef.current.gameMode === 'followers';
 
+    // Check if this player already answered the CURRENT question
+    const isFirstAnswerThisQuestion = !answeredThisQuestionRef.current.has(pid);
+
+    // Record this player as having answered, regardless of correctness
+    if (isFirstAnswerThisQuestion) {
+      answeredThisQuestionRef.current.add(pid);
+    }
+
+    // Only record in answers map if first answer for this question
     setAnswers(prev => {
       if (prev.has(pid)) return prev;
       const next = new Map(prev);
@@ -221,7 +235,11 @@ export function useGame() {
       return next;
     });
 
+    // Update players: only do a full update for first answer, skip duplicates
     setPlayers(prev => {
+      // Skip processing if this is a duplicate answer and player already exists
+      if (!isFirstAnswerThisQuestion && prev.has(pid)) return prev;
+
       const next = new Map(prev);
       let assignedTeam: 1 | 2;
 
@@ -229,7 +247,6 @@ export function useGame() {
         assignedTeam = next.get(pid)!.team ?? 1;
       } else {
         if (isFollowersMode) {
-          // Followers mode: all players are individual, no team grouping
           assignedTeam = 1;
         } else if (explicitTeam) {
           assignedTeam = explicitTeam;
@@ -241,13 +258,30 @@ export function useGame() {
       }
 
       if (!next.has(pid)) {
-        next.set(pid, { id: pid, name: playerName, score: 0, team: assignedTeam });
+        // New player — create with score 0 and answeredAt for this question
+        next.set(pid, {
+          id: pid,
+          name: playerName,
+          score: 0,
+          team: assignedTeam,
+          lastAnswer: answer,
+          answeredAt: timestamp,
+        });
+      } else {
+        // Returning player — preserve accumulated score, update answeredAt for THIS question
+        const p = next.get(pid)!;
+        next.set(pid, {
+          ...p,
+          lastAnswer: answer,
+          answeredAt: timestamp,   // ← reset answeredAt for this question's speed tracking
+          team: p.team ?? assignedTeam,
+        });
       }
-      const p = next.get(pid)!;
-      next.set(pid, { ...p, lastAnswer: answer, team: p.team ?? assignedTeam });
+
       return next;
     });
 
+    // Floating answer bubble (always show, even for duplicates — it's visual)
     const entryId = generateId();
     const floatTeam = isFollowersMode ? 1 : (explicitTeam ?? (Math.random() > 0.5 ? 1 : 2));
     setFloatingAnswers(prev => {
@@ -259,6 +293,7 @@ export function useGame() {
     }, 2500);
   }, []);
 
+  // ── Calculate and add scores for a completed question ──
   function calcScores(
     currentQ: Question,
     answersSnap: Map<string, { answer: string; answeredAt: number }>,
@@ -266,24 +301,37 @@ export function useGame() {
   ) {
     const next = new Map(prevPlayers);
     const correctAnswer = currentQ.correct;
-    let fastestTime = Infinity;
+    let fastestCorrectTime = Infinity;
 
+    // Find fastest CORRECT answer time
     answersSnap.forEach(val => {
-      if (val.answer === correctAnswer) fastestTime = Math.min(fastestTime, val.answeredAt);
+      if (val.answer === correctAnswer) {
+        fastestCorrectTime = Math.min(fastestCorrectTime, val.answeredAt);
+      }
     });
 
+    // Award points — each player in answers gets scored exactly once
     answersSnap.forEach((val, pid) => {
       const player = next.get(pid);
       if (!player) return;
+
       const isCorrect = val.answer === correctAnswer;
-      const isFastest = isCorrect && val.answeredAt === fastestTime;
+      const isFastest = isCorrect && val.answeredAt === fastestCorrectTime;
+
       next.set(pid, {
         ...player,
-        score: isCorrect ? player.score + 1 : player.score,
+        score: isCorrect ? player.score + 1 : player.score,  // ← accumulates across questions
         isCorrect,
         isFastest,
-        streak: isCorrect ? (player.streak || 0) + 1 : 0,
+        streak: isCorrect ? (player.streak ?? 0) + 1 : 0,
       });
+    });
+
+    // For players who did NOT answer this question, preserve their score but clear isCorrect/isFastest
+    next.forEach((player, pid) => {
+      if (!answersSnap.has(pid)) {
+        next.set(pid, { ...player, isCorrect: false, isFastest: false });
+      }
     });
 
     return next;
@@ -325,6 +373,8 @@ export function useGame() {
     setShowingResult(false);
     setQuestionStartTime(Date.now());
     setScreen('question');
+    // Reset per-question tracking for new question
+    answeredThisQuestionRef.current = new Set();
   }, []);
 
   const simulateFakeAnswer = useCallback(() => {
@@ -350,12 +400,14 @@ export function useGame() {
     setActiveQuestions([]);
     setFloatingAnswers([]);
     teamCounterRef.current = { 1: 0, 2: 0 };
+    scoresCalcIndexRef.current = -1;
+    answeredThisQuestionRef.current = new Set();
   }, []);
 
+  // Returns ALL players sorted by score (no slice — let the UI decide display limits)
   const getLeaderboard = useCallback(() => {
     return Array.from(players.values())
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
+      .sort((a, b) => b.score - a.score);
   }, [players]);
 
   const getTeamScores = useCallback(() => {
