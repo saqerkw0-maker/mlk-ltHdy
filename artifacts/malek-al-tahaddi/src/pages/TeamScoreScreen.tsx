@@ -1,4 +1,4 @@
-import { Trophy, ArrowLeft, Flame, Target, Users, Crown, Star } from 'lucide-react';
+import { ArrowLeft, Trophy, Zap, Crown } from 'lucide-react';
 import type { Player, GameSettings } from '../types';
 
 interface Props {
@@ -6,253 +6,247 @@ interface Props {
   settings: GameSettings;
   questionIndex: number;
   totalQuestions: number;
+  questionStartTime: number;
   onNext: () => void;
 }
 
-function getMotivationalMessage(t1Score: number, t2Score: number, t1Name: string, t2Name: string): string {
-  const diff = Math.abs(t1Score - t2Score);
-  const leader = t1Score > t2Score ? t1Name : t1Score < t2Score ? t2Name : null;
-  const behind = t1Score < t2Score ? t1Name : t1Score > t2Score ? t2Name : null;
+// ── Rank styling for top 10 ──
+const RANK_CONFIG = [
+  { badgeBg: 'bg-yellow-400',    badgeText: 'text-black',     rowBg: 'bg-yellow-400/15', border: 'border-yellow-400/50', nameText: 'text-yellow-200',   scoreText: 'text-yellow-300',  icon: '👑', size: 'text-2xl', scoreSize: 'text-3xl' },
+  { badgeBg: 'bg-gray-300',      badgeText: 'text-gray-900',  rowBg: 'bg-gray-300/10',   border: 'border-gray-300/40',   nameText: 'text-gray-200',     scoreText: 'text-gray-200',    icon: '🥈', size: 'text-xl',  scoreSize: 'text-2xl' },
+  { badgeBg: 'bg-orange-500',    badgeText: 'text-white',     rowBg: 'bg-orange-500/12', border: 'border-orange-500/40', nameText: 'text-orange-200',   scoreText: 'text-orange-300',  icon: '🥉', size: 'text-xl',  scoreSize: 'text-2xl' },
+  { badgeBg: 'bg-blue-500',      badgeText: 'text-white',     rowBg: 'bg-blue-600/10',   border: 'border-blue-500/25',   nameText: 'text-blue-200',     scoreText: 'text-blue-300',    icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
+  { badgeBg: 'bg-purple-500',    badgeText: 'text-white',     rowBg: 'bg-purple-600/10', border: 'border-purple-500/25', nameText: 'text-purple-200',   scoreText: 'text-purple-300',  icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
+  { badgeBg: 'bg-emerald-500',   badgeText: 'text-white',     rowBg: 'bg-emerald-600/10',border: 'border-emerald-500/25',nameText: 'text-emerald-200',  scoreText: 'text-emerald-300', icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
+  { badgeBg: 'bg-pink-500',      badgeText: 'text-white',     rowBg: 'bg-pink-600/10',   border: 'border-pink-500/25',   nameText: 'text-pink-200',     scoreText: 'text-pink-300',    icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
+  { badgeBg: 'bg-cyan-500',      badgeText: 'text-white',     rowBg: 'bg-cyan-600/10',   border: 'border-cyan-500/25',   nameText: 'text-cyan-200',     scoreText: 'text-cyan-300',    icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
+  { badgeBg: 'bg-rose-500',      badgeText: 'text-white',     rowBg: 'bg-rose-600/10',   border: 'border-rose-500/25',   nameText: 'text-rose-200',     scoreText: 'text-rose-300',    icon: '',   size: 'text-base',scoreSize: 'text-lg'  },
+  { badgeBg: 'bg-indigo-500',    badgeText: 'text-white',     rowBg: 'bg-indigo-600/10', border: 'border-indigo-500/25', nameText: 'text-indigo-200',   scoreText: 'text-indigo-300',  icon: '',   size: 'text-base',scoreSize: 'text-lg'  },
+];
 
-  if (t1Score === 0 && t2Score === 0) return 'استعدوا! لا يزال التحدي في بدايته!';
-  if (t1Score === t2Score) return 'التعادل التام بين الفريقين! من سيكسر التعادل؟ 🔥';
-  if (diff === 1) return `${leader} يتقدم بنقطة واحدة فقط! ${behind} لا تستسلم!`;
-  if (diff === 2) return `${leader} يتقدم بنقطتين! هيا ${behind}، يمكنكم اللحاق!`;
-  if (diff <= 4) return `${leader} يتقدم بفارق ${diff} نقاط! المعركة لم تنته بعد!`;
-  return `${leader} يتقدم بقوة! هل يستطيع ${behind} العودة للمنافسة؟`;
-}
+// ── Speed rank styling for fastest 5 ──
+const SPEED_CONFIG = [
+  { icon: '🚀', label: 'الأسرع',  rowBg: 'bg-red-500/15',    border: 'border-red-400/40',    nameText: 'text-red-200',    timeText: 'text-red-300'    },
+  { icon: '⚡', label: 'الثاني',  rowBg: 'bg-yellow-500/12', border: 'border-yellow-400/30', nameText: 'text-yellow-200', timeText: 'text-yellow-300' },
+  { icon: '🔥', label: 'الثالث',  rowBg: 'bg-orange-500/12', border: 'border-orange-400/30', nameText: 'text-orange-200', timeText: 'text-orange-300' },
+  { icon: '💨', label: 'الرابع',  rowBg: 'bg-blue-500/12',   border: 'border-blue-400/30',   nameText: 'text-blue-200',   timeText: 'text-blue-300'   },
+  { icon: '⭐', label: 'الخامس',  rowBg: 'bg-purple-500/12', border: 'border-purple-400/30', nameText: 'text-purple-200', timeText: 'text-purple-300' },
+];
 
-function getEncouragement(isWinning: boolean, diff: number): string {
-  if (diff === 0) return 'تعادل تام! 🤝';
-  if (isWinning) {
-    if (diff >= 5) return 'رائع! حافظوا على التقدم!';
-    return 'ممتاز! استمروا في التألق!';
-  } else {
-    if (diff >= 5) return 'لا تيأسوا! هيا تعافوا!';
-    return 'نقطة واحدة تفرق! انهضوا!';
-  }
-}
-
-function TeamsView({ players, settings, questionIndex, totalQuestions }: { players: Map<string, Player>; settings: GameSettings; questionIndex: number; totalQuestions: number }) {
-  let t1Score = 0, t2Score = 0, t1Count = 0, t2Count = 0;
-  let t1Correct = 0, t2Correct = 0;
-
+// ── Teams compact header ──
+function TeamsHeader({ players, settings }: { players: Map<string, Player>; settings: GameSettings }) {
+  let t1Score = 0, t2Score = 0, t1Correct = 0, t2Correct = 0;
   players.forEach(p => {
-    if (p.team === 1) {
-      t1Score += p.score;
-      t1Count++;
-      if (p.isCorrect) t1Correct++;
-    } else if (p.team === 2) {
-      t2Score += p.score;
-      t2Count++;
-      if (p.isCorrect) t2Correct++;
-    }
+    if (p.team === 1) { t1Score += p.score; if (p.isCorrect) t1Correct++; }
+    else { t2Score += p.score; if (p.isCorrect) t2Correct++; }
   });
-
-  const diff = Math.abs(t1Score - t2Score);
-  const t1Leading = t1Score > t2Score;
-  const t2Leading = t2Score > t1Score;
+  const t1Leads = t1Score > t2Score;
+  const t2Leads = t2Score > t1Score;
   const tied = t1Score === t2Score;
-  const totalCorrect = t1Correct + t2Correct;
-  const motivational = getMotivationalMessage(t1Score, t2Score, settings.team1Name, settings.team2Name);
+  const diff = Math.abs(t1Score - t2Score);
 
   return (
-    <>
-      {/* VS Board */}
-      <div className="flex items-stretch gap-3">
-        <div className={`flex-1 rounded-3xl p-5 flex flex-col items-center gap-2 border-2 transition-all ${
-          t1Leading ? 'border-blue-400 bg-blue-600/20 shadow-lg shadow-blue-500/20' :
-          tied ? 'border-blue-500/40 bg-blue-600/10' :
-          'border-blue-600/20 bg-blue-600/5 opacity-80'
-        }`}>
-          {t1Leading && <div className="text-yellow-400 text-lg">👑</div>}
-          {!t1Leading && !tied && <div className="text-xl">💪</div>}
-          {tied && <div className="text-xl">🤝</div>}
-          <p className="text-blue-200 font-black text-sm text-center leading-tight">{settings.team1Name}</p>
-          <p className="text-white font-black text-5xl">{t1Score}</p>
-          <p className="text-blue-300/70 text-xs">نقطة</p>
-          <div className="w-full h-px bg-blue-500/20 my-1" />
-          <p className="text-blue-300 text-xs font-bold text-center">{getEncouragement(t1Leading, diff)}</p>
-          <div className="flex items-center gap-1 text-xs text-blue-300/70">
-            <Users className="w-3 h-3" />
-            <span>{t1Count} لاعب • {t1Correct} صحيح</span>
-          </div>
+    <div className="flex items-stretch gap-2 mb-1">
+      <div className={`flex-1 rounded-2xl px-4 py-3 flex items-center gap-3 border-2 transition-all ${
+        t1Leads ? 'border-blue-400 bg-blue-600/20' : tied ? 'border-blue-500/40 bg-blue-600/8' : 'border-blue-600/20 bg-blue-600/5'
+      }`}>
+        {t1Leads && <span className="text-xl">👑</span>}
+        <div className="flex-1 min-w-0">
+          <p className="text-blue-200 font-black text-sm truncate">{settings.team1Name}</p>
+          <p className="text-xs text-blue-300/60">{t1Correct} صحيح هذه الجولة</p>
         </div>
-
-        <div className="flex flex-col items-center justify-center gap-2 px-1">
-          <div className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center">
-            <Flame className="w-5 h-5 text-orange-400" />
-          </div>
-          <div className={`text-xl font-black ${diff === 0 ? 'text-yellow-300' : diff <= 2 ? 'text-orange-300' : 'text-red-400'}`}>
-            {diff === 0 ? '=' : `${diff}`}
-          </div>
-          <span className="text-muted-foreground text-xs">فارق</span>
-        </div>
-
-        <div className={`flex-1 rounded-3xl p-5 flex flex-col items-center gap-2 border-2 transition-all ${
-          t2Leading ? 'border-purple-400 bg-purple-600/20 shadow-lg shadow-purple-500/20' :
-          tied ? 'border-purple-500/40 bg-purple-600/10' :
-          'border-purple-600/20 bg-purple-600/5 opacity-80'
-        }`}>
-          {t2Leading && <div className="text-yellow-400 text-lg">👑</div>}
-          {!t2Leading && !tied && <div className="text-xl">💪</div>}
-          {tied && <div className="text-xl">🤝</div>}
-          <p className="text-purple-200 font-black text-sm text-center leading-tight">{settings.team2Name}</p>
-          <p className="text-white font-black text-5xl">{t2Score}</p>
-          <p className="text-purple-300/70 text-xs">نقطة</p>
-          <div className="w-full h-px bg-purple-500/20 my-1" />
-          <p className="text-purple-300 text-xs font-bold text-center">{getEncouragement(t2Leading, diff)}</p>
-          <div className="flex items-center gap-1 text-xs text-purple-300/70">
-            <Users className="w-3 h-3" />
-            <span>{t2Count} لاعب • {t2Correct} صحيح</span>
-          </div>
-        </div>
+        <p className={`font-black text-4xl ${t1Leads ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
       </div>
 
-      {/* Motivational */}
-      <div className="card-glow rounded-2xl px-5 py-4 text-center border border-yellow-500/20 bg-yellow-500/5">
-        <p className="text-yellow-200 font-black text-base leading-relaxed">{motivational}</p>
+      <div className="flex flex-col items-center justify-center gap-1 px-1">
+        <p className={`font-black text-xl ${tied ? 'text-yellow-300' : diff <= 3 ? 'text-orange-300' : 'text-red-400'}`}>
+          {tied ? '=' : diff}
+        </p>
+        <p className="text-muted-foreground text-[10px]">فارق</p>
       </div>
 
-      {/* Correct answers bar */}
-      {totalCorrect > 0 && (
-        <div className="card-glow rounded-2xl p-4 flex flex-col gap-2">
-          <div className="flex items-center gap-2 mb-1">
-            <Target className="w-4 h-4 text-emerald-400" />
-            <span className="text-muted-foreground text-xs font-bold">توزيع الإجابات الصحيحة</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-blue-300 text-xs font-bold w-16 truncate">{settings.team1Name}</span>
-            <div className="flex-1 h-3 bg-card rounded-full overflow-hidden">
-              <div className="h-full bg-blue-500 rounded-full transition-all duration-500"
-                style={{ width: `${(t1Correct / totalCorrect) * 100}%` }} />
-            </div>
-            <span className="text-blue-300 text-xs font-bold w-6 text-left">{t1Correct}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-purple-300 text-xs font-bold w-16 truncate">{settings.team2Name}</span>
-            <div className="flex-1 h-3 bg-card rounded-full overflow-hidden">
-              <div className="h-full bg-purple-500 rounded-full transition-all duration-500"
-                style={{ width: `${(t2Correct / totalCorrect) * 100}%` }} />
-            </div>
-            <span className="text-purple-300 text-xs font-bold w-6 text-left">{t2Correct}</span>
-          </div>
+      <div className={`flex-1 rounded-2xl px-4 py-3 flex items-center gap-3 border-2 transition-all ${
+        t2Leads ? 'border-purple-400 bg-purple-600/20' : tied ? 'border-purple-500/40 bg-purple-600/8' : 'border-purple-600/20 bg-purple-600/5'
+      }`}>
+        {t2Leads && <span className="text-xl">👑</span>}
+        <div className="flex-1 min-w-0">
+          <p className="text-purple-200 font-black text-sm truncate">{settings.team2Name}</p>
+          <p className="text-xs text-purple-300/60">{t2Correct} صحيح هذه الجولة</p>
         </div>
-      )}
-    </>
+        <p className={`font-black text-4xl ${t2Leads ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
+      </div>
+    </div>
   );
 }
 
-function FollowersView({ players }: { players: Map<string, Player> }) {
-  const allPlayers = Array.from(players.values());
-  const correctPlayers = allPlayers
-    .filter(p => p.isCorrect)
-    .sort((a, b) => b.score - a.score);
-  const leaderboard = allPlayers
+// ── Top 10 Leaderboard ──
+function TopTen({ players, isTeams, settings }: { players: Map<string, Player>; isTeams: boolean; settings: GameSettings }) {
+  const sorted = Array.from(players.values())
     .sort((a, b) => b.score - a.score)
-    .slice(0, 8);
+    .slice(0, 10);
+
+  if (sorted.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border bg-card/50 py-8 text-center">
+        <p className="text-muted-foreground font-bold">لا يوجد مشاركون بعد</p>
+      </div>
+    );
+  }
 
   return (
-    <>
-      {/* Who got it right */}
-      <div className="card-glow rounded-2xl p-4 flex flex-col gap-2">
-        <div className="flex items-center gap-2 mb-1">
-          <Star className="w-4 h-4 text-emerald-400" />
-          <span className="text-emerald-300 font-black text-sm">
-            من أجاب صحيح في هذا السؤال؟ ({correctPlayers.length})
-          </span>
-        </div>
-        {correctPlayers.length === 0 ? (
-          <p className="text-muted-foreground text-sm text-center py-2">لم يجب أحد صحيح على هذا السؤال</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {correctPlayers.slice(0, 10).map(p => (
-              <span key={p.id} className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold px-2.5 py-1 rounded-full">
-                ✓ {p.name}
-              </span>
-            ))}
-            {correctPlayers.length > 10 && (
-              <span className="text-muted-foreground text-xs py-1">+{correctPlayers.length - 10} آخرين</span>
-            )}
-          </div>
-        )}
-      </div>
+    <div className="flex flex-col gap-1.5">
+      {sorted.map((p, i) => {
+        const cfg = RANK_CONFIG[i] ?? RANK_CONFIG[RANK_CONFIG.length - 1];
+        const isTop3 = i < 3;
+        const teamColor = p.team === 1 ? 'text-blue-400' : p.team === 2 ? 'text-purple-400' : '';
 
-      {/* Running leaderboard */}
-      {leaderboard.length > 0 && (
-        <div className="card-glow rounded-2xl p-4 flex flex-col gap-2">
-          <div className="flex items-center gap-2 mb-1">
-            <Crown className="w-4 h-4 text-yellow-400" />
-            <span className="text-yellow-300 font-black text-sm">الترتيب الكلي</span>
-          </div>
-          {leaderboard.map((p, i) => (
-            <div key={p.id} className="flex items-center gap-3 py-1">
-              <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-sm flex-shrink-0 ${
-                i === 0 ? 'bg-yellow-400/20 text-yellow-400' :
-                i === 1 ? 'bg-gray-400/15 text-gray-400' :
-                i === 2 ? 'bg-orange-400/15 text-orange-400' :
-                'bg-card text-muted-foreground'
-              }`}>{i + 1}</span>
-              <span className={`flex-1 font-bold text-sm truncate ${p.isCorrect ? 'text-emerald-300' : 'text-white'}`}>
-                {p.name} {p.isCorrect ? '✓' : ''}
-              </span>
-              <span className="text-yellow-400 font-black text-base">{p.score}</span>
+        return (
+          <div
+            key={p.id}
+            className={`flex items-center gap-3 px-4 rounded-2xl border ${cfg.rowBg} ${cfg.border} ${isTop3 ? 'py-3.5' : 'py-2.5'}`}
+          >
+            {/* Rank badge */}
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black flex-shrink-0 ${cfg.badgeBg} ${cfg.badgeText} ${isTop3 ? 'text-base' : 'text-sm'}`}>
+              {cfg.icon || (i + 1)}
             </div>
-          ))}
-        </div>
-      )}
-    </>
+
+            {/* Name + team */}
+            <div className="flex-1 min-w-0 flex flex-col">
+              <span className={`font-black truncate leading-tight ${cfg.nameText} ${cfg.size}`}>
+                {p.name}
+                {p.isCorrect && <span className="text-emerald-400 mr-1.5 text-sm">✓</span>}
+              </span>
+              {isTeams && p.team && (
+                <span className={`text-xs font-bold ${teamColor}`}>
+                  {p.team === 1 ? settings.team1Name : settings.team2Name}
+                </span>
+              )}
+            </div>
+
+            {/* Score */}
+            <span className={`font-black flex-shrink-0 ${cfg.scoreText} ${cfg.scoreSize}`}>{p.score}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
-export function TeamScoreScreen({ players, settings, questionIndex, totalQuestions, onNext }: Props) {
-  const isLast = questionIndex + 1 >= totalQuestions;
-  const isFollowers = settings.gameMode === 'followers';
+// ── Fastest 5 on current question ──
+function FastestFive({ players, questionStartTime }: { players: Map<string, Player>; questionStartTime: number }) {
+  const answered = Array.from(players.values())
+    .filter(p => p.answeredAt != null)
+    .sort((a, b) => (a.answeredAt ?? 0) - (b.answeredAt ?? 0))
+    .slice(0, 5);
+
+  if (answered.length === 0) {
+    return (
+      <div className="rounded-2xl border border-border bg-card/50 py-8 text-center">
+        <p className="text-muted-foreground font-bold">لم يجب أحد على هذا السؤال بعد</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-electric flex flex-col items-center justify-between p-4 relative overflow-hidden">
+    <div className="flex flex-col gap-1.5">
+      {answered.map((p, i) => {
+        const cfg = SPEED_CONFIG[i] ?? SPEED_CONFIG[SPEED_CONFIG.length - 1];
+        const elapsed = questionStartTime > 0
+          ? ((p.answeredAt! - questionStartTime) / 1000).toFixed(1)
+          : null;
+
+        return (
+          <div
+            key={p.id}
+            className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border ${cfg.rowBg} ${cfg.border}`}
+          >
+            {/* Speed icon + rank */}
+            <div className="w-9 h-9 rounded-xl bg-black/20 flex items-center justify-center text-xl flex-shrink-0">
+              {cfg.icon}
+            </div>
+
+            {/* Name */}
+            <div className="flex-1 min-w-0">
+              <p className={`font-black text-xl truncate leading-tight ${cfg.nameText}`}>{p.name}</p>
+              <p className={`text-xs font-bold ${cfg.timeText}`}>{cfg.label}</p>
+            </div>
+
+            {/* Time + correct */}
+            <div className="flex flex-col items-end flex-shrink-0 gap-0.5">
+              {elapsed && (
+                <span className={`font-black text-lg ${cfg.timeText}`}>{elapsed}ث</span>
+              )}
+              <span className={`font-black text-sm ${p.isCorrect ? 'text-emerald-400' : 'text-red-400'}`}>
+                {p.isCorrect ? '✓ صحيح' : '✗ خطأ'}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Main screen ──
+export function TeamScoreScreen({ players, settings, questionIndex, totalQuestions, questionStartTime, onNext }: Props) {
+  const isLast = questionIndex + 1 >= totalQuestions;
+  const isTeams = settings.gameMode !== 'followers';
+
+  return (
+    <div className="min-h-screen bg-electric flex flex-col p-4 pb-6 relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full bg-blue-500/5 blur-3xl" />
         <div className="absolute bottom-0 right-0 w-60 h-60 rounded-full bg-purple-500/5 blur-3xl" />
       </div>
 
-      <div className="w-full max-w-md relative z-10 flex flex-col gap-4 pt-4">
+      <div className="w-full max-w-md mx-auto relative z-10 flex flex-col gap-4">
+
         {/* Header */}
-        <div className="text-center flex flex-col items-center gap-2">
-          {settings.logoVisible && settings.logoUrl && (
-            <img
-              src={settings.logoUrl}
-              alt="logo"
-              className="w-14 h-14 rounded-2xl object-contain bg-card/50 border border-border/50"
-              onError={e => { (e.target as HTMLImageElement).style.display = 'none'; }}
-            />
-          )}
+        <div className="text-center pt-3 pb-1">
           <div className="flex items-center justify-center gap-2">
             <Trophy className="w-5 h-5 text-yellow-400" />
-            <span className="text-yellow-400 font-black text-lg">نتيجة الجولة</span>
+            <span className="text-yellow-400 font-black text-xl">نتيجة الجولة</span>
             <Trophy className="w-5 h-5 text-yellow-400" />
           </div>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-sm mt-0.5">
             بعد السؤال {questionIndex + 1} من {totalQuestions}
           </p>
         </div>
 
-        {isFollowers
-          ? <FollowersView players={players} />
-          : <TeamsView players={players} settings={settings} questionIndex={questionIndex} totalQuestions={totalQuestions} />
-        }
-      </div>
+        {/* Teams compact score — teams mode only */}
+        {isTeams && <TeamsHeader players={players} settings={settings} />}
 
-      {/* Bottom button — always manual */}
-      <div className="w-full max-w-md pb-6 relative z-10 mt-4">
+        {/* ── Section 1: Top 10 leaderboard ── */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2 px-1">
+            <Crown className="w-5 h-5 text-yellow-400" />
+            <h2 className="text-white font-black text-lg">العشرة الأوائل</h2>
+            <span className="text-muted-foreground text-sm font-bold">
+              (النقاط الكلية)
+            </span>
+          </div>
+          <TopTen players={players} isTeams={isTeams} settings={settings} />
+        </div>
+
+        {/* ── Section 2: Fastest 5 ── */}
+        <div className="flex flex-col gap-2 mt-1">
+          <div className="flex items-center gap-2 px-1">
+            <Zap className="w-5 h-5 text-orange-400" />
+            <h2 className="text-white font-black text-lg">أسرع خمسة على السؤال</h2>
+          </div>
+          <FastestFive players={players} questionStartTime={questionStartTime} />
+        </div>
+
+        {/* Next button */}
         <button
           onClick={onNext}
           data-testid="button-next-question-from-score"
-          className="w-full py-5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white text-xl font-black flex items-center justify-center gap-3 active:scale-[0.97] transition-transform shadow-lg pulse-blue"
+          className="w-full py-5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white text-xl font-black flex items-center justify-center gap-3 active:scale-[0.97] transition-transform shadow-lg pulse-blue mt-2"
         >
           <ArrowLeft className="w-6 h-6" />
           {isLast ? 'عرض النتائج النهائية' : 'إظهار السؤال التالي'}
         </button>
+
       </div>
     </div>
   );

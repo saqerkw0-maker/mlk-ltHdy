@@ -405,6 +405,7 @@ export default function App() {
           settings={settings}
           questionIndex={currentQuestionIndex}
           totalQuestions={activeQuestions.length}
+          questionStartTime={questionStartTime}
           onNext={nextQuestion}
         />
       )}
