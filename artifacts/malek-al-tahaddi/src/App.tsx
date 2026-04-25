@@ -90,6 +90,9 @@ export default function App() {
         onNext={nextQuestion}
         onSimulateFake={simulateFakeAnswer}
         onSimulateMultiple={simulateMultipleFakeAnswers}
+        onSubmitAnswer={(playerName, answer) =>
+          submitAnswer({ playerName, answer, timestamp: Date.now() })
+        }
       />
     );
   }
