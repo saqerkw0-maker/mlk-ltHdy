@@ -56,16 +56,74 @@ const SPEED_CONFIG = [
 ];
 
 // ── Arabic voice announcement ──
-function announceArabic(text: string) {
+type VoiceStyle = 'default' | 'gulf-male' | 'gulf-energetic';
+
+/** Pick the best Arabic voice: prefer ar-SA (Gulf/Saudi), then any ar-* voice */
+function getBestArabicVoice(preferMale: boolean): SpeechSynthesisVoice | null {
+  const voices = window.speechSynthesis.getVoices();
+  const arSA  = voices.filter(v => v.lang === 'ar-SA' || v.lang === 'ar_SA');
+  const arAny = voices.filter(v => v.lang.startsWith('ar'));
+  const pool  = arSA.length > 0 ? arSA : arAny;
+  if (pool.length === 0) return null;
+
+  if (preferMale) {
+    const maleKeys = ['maged', 'majed', 'naayf', 'naif', 'omar', 'fahad', 'male', 'man'];
+    const maleVoice = pool.find(v => maleKeys.some(k => v.name.toLowerCase().includes(k)));
+    if (maleVoice) return maleVoice;
+  }
+  return pool[0];
+}
+
+function announceArabic(winnerName: string, style: VoiceStyle = 'default') {
   try {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
+
+    const cfg: Record<VoiceStyle, { text: string; rate: number; pitch: number; preferMale: boolean }> = {
+      'default': {
+        text: `الأسرع في الإجابة هو ${winnerName}`,
+        rate: 0.82,
+        pitch: 1.05,
+        preferMale: false,
+      },
+      'gulf-male': {
+        text: `الأسرع في الإجابة هو ${winnerName}`,
+        rate: 0.73,
+        pitch: 0.87,
+        preferMale: true,
+      },
+      'gulf-energetic': {
+        text: `يا جماعة! الأسرع في الإجابة هو ${winnerName}! مبروك!`,
+        rate: 0.93,
+        pitch: 1.18,
+        preferMale: false,
+      },
+    };
+
+    const { text, rate, pitch, preferMale } = cfg[style] ?? cfg['default'];
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'ar-SA';
-    utterance.rate = 0.82;
-    utterance.pitch = 1.05;
+    utterance.lang   = 'ar-SA';
+    utterance.rate   = rate;
+    utterance.pitch  = pitch;
     utterance.volume = 1;
-    window.speechSynthesis.speak(utterance);
+
+    // Assign best available voice; if voices not loaded yet, try after a short delay
+    const doSpeak = () => {
+      const voice = getBestArabicVoice(preferMale);
+      if (voice) utterance.voice = voice;
+      window.speechSynthesis.speak(utterance);
+    };
+
+    if (window.speechSynthesis.getVoices().length > 0) {
+      doSpeak();
+    } else {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.onvoiceschanged = null;
+        doSpeak();
+      };
+      // Fallback if onvoiceschanged never fires (some browsers)
+      setTimeout(doSpeak, 400);
+    }
   } catch {}
 }
 
@@ -277,7 +335,7 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
     const fastest = getFastest(players);
     if (!fastest) return;
     const delay = setTimeout(() => {
-      announceArabic(`الأسرع هو ${fastest.name}`);
+      announceArabic(fastest.name, (settings.voiceStyle ?? 'default') as VoiceStyle);
     }, 700);
     return () => {
       clearTimeout(delay);

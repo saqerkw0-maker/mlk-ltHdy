@@ -36,6 +36,7 @@ export interface GameSettings {
   totalQuestions: number;
   competitionName: string;
   soundEnabled: boolean;
+  voiceStyle: 'default' | 'gulf-male' | 'gulf-energetic';
   team1Name: string;
   team2Name: string;
   logoUrl: string;

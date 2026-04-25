@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   totalQuestions: 10,
   competitionName: 'ملك التحدي',
   soundEnabled: true,
+  voiceStyle: 'gulf-energetic',
   team1Name: 'الفريق الأول',
   team2Name: 'الفريق الثاني',
   logoUrl: '',

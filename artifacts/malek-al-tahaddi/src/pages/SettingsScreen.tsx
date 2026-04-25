@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare } from 'lucide-react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Mic } from 'lucide-react';
 import type { GameSettings } from '../types';
 
 interface Props {
@@ -334,6 +334,60 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
               {settings.soundEnabled ? 'مفعّلة' : 'معطّلة'}
             </button>
           </div>
+
+          {/* Voice style selector — only shown when sound is ON */}
+          {settings.soundEnabled && (
+            <div>
+              <label className="flex items-center gap-2 text-sm font-bold text-muted-foreground mb-3">
+                <Mic className="w-4 h-4 text-purple-400" />
+                نمط صوت الإعلان
+              </label>
+              <div className="flex flex-col gap-2">
+                {[
+                  {
+                    key: 'default' as const,
+                    label: 'افتراضي',
+                    sub: '— "الأسرع في الإجابة هو [الاسم]"',
+                    emoji: '🔊',
+                  },
+                  {
+                    key: 'gulf-male' as const,
+                    label: 'خليجي رجالي',
+                    sub: '— نبرة هادئة وعميقة',
+                    emoji: '🎙️',
+                  },
+                  {
+                    key: 'gulf-energetic' as const,
+                    label: 'خليجي حماسي',
+                    sub: '— "يا جماعة! الأسرع هو [الاسم]! مبروك!"',
+                    emoji: '🔥',
+                  },
+                ].map(opt => (
+                  <button
+                    key={opt.key}
+                    onClick={() => handleChange('voiceStyle', opt.key)}
+                    className={`w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center gap-3 border-2 transition-all active:scale-95 text-right ${
+                      (settings.voiceStyle ?? 'gulf-energetic') === opt.key
+                        ? 'bg-purple-600/20 border-purple-400 text-purple-100'
+                        : 'bg-background border-border text-muted-foreground hover:border-purple-500/40'
+                    }`}
+                  >
+                    <span className="text-lg flex-shrink-0">{opt.emoji}</span>
+                    <span className="flex-1">
+                      <span className="block font-black">{opt.label}</span>
+                      <span className="block text-xs opacity-70 mt-0.5">{opt.sub}</span>
+                    </span>
+                    {(settings.voiceStyle ?? 'gulf-energetic') === opt.key && (
+                      <CheckCircle className="w-4 h-4 text-purple-400 flex-shrink-0" />
+                    )}
+                  </button>
+                ))}
+              </div>
+              <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border mt-3">
+                <span className="text-yellow-400 font-bold">ملاحظة:</span> جودة الصوت وتوفر الأصوات العربية يعتمدان على الجهاز والمتصفح. الأصوات الخليجية تعمل بشكل أفضل على iOS وأجهزة Mac، وقد تختلف النتيجة على الأجهزة الأخرى.
+              </p>
+            </div>
+          )}
         </div>
 
         <button
