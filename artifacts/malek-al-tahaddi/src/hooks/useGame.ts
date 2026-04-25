@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import type { Question, Player, GameSettings, GameScreen, AnswerSubmission } from '../types';
+import type { Question, QuestionBank, Player, GameSettings, GameScreen, AnswerSubmission } from '../types';
 import { defaultQuestions } from '../data/defaultQuestions';
 
 const FAKE_NAMES = [
@@ -22,10 +22,13 @@ const DEFAULT_SETTINGS: GameSettings = {
   team2Name: 'الفريق الثاني',
   logoUrl: '',
   logoVisible: true,
+  tikfinityWsUrl: '',
 };
 
 const LS_SETTINGS_KEY = 'mtc-settings-v1';
-const LS_QUESTIONS_KEY = 'mtc-questions-v1';
+const LS_BANKS_KEY = 'mtc-banks-v1';
+const LS_ACTIVE_BANK_KEY = 'mtc-active-bank-v1';
+const LS_LEGACY_QUESTIONS_KEY = 'mtc-questions-v1';
 
 function loadPersistedSettings(): GameSettings {
   try {
@@ -35,9 +38,9 @@ function loadPersistedSettings(): GameSettings {
   return DEFAULT_SETTINGS;
 }
 
-function loadPersistedQuestions(): Question[] {
+function loadLegacyQuestions(): Question[] {
   try {
-    const raw = localStorage.getItem(LS_QUESTIONS_KEY);
+    const raw = localStorage.getItem(LS_LEGACY_QUESTIONS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -46,14 +49,36 @@ function loadPersistedQuestions(): Question[] {
   return defaultQuestions;
 }
 
-function saveToLS(key: string, value: unknown) {
+function loadPersistedBanks(): { banks: QuestionBank[]; activeBankId: string } {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const raw = localStorage.getItem(LS_BANKS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const activeId = localStorage.getItem(LS_ACTIVE_BANK_KEY) ?? parsed[0].id;
+        const validId = parsed.find((b: QuestionBank) => b.id === activeId) ? activeId : parsed[0].id;
+        return { banks: parsed, activeBankId: validId };
+      }
+    }
   } catch {}
+  const defaultBank: QuestionBank = {
+    id: 'bank-default',
+    name: 'الأسئلة الافتراضية',
+    questions: loadLegacyQuestions(),
+    createdAt: Date.now(),
+  };
+  return { banks: [defaultBank], activeBankId: defaultBank.id };
+}
+
+function saveBanks(banks: QuestionBank[]) {
+  try { localStorage.setItem(LS_BANKS_KEY, JSON.stringify(banks)); } catch {}
+}
+
+function saveToLS(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
 
 export function useGame() {
-  const [questions, setQuestionsState] = useState<Question[]>(loadPersistedQuestions);
   const [settings, setSettingsState] = useState<GameSettings>(loadPersistedSettings);
   const [screen, setScreen] = useState<GameScreen>('home');
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -64,6 +89,9 @@ export function useGame() {
   const [activeQuestions, setActiveQuestions] = useState<Question[]>([]);
   const [floatingAnswers, setFloatingAnswers] = useState<{ id: string; name: string; answer: string; team: 1 | 2 }[]>([]);
 
+  const [questionBanks, setQuestionBanksState] = useState<QuestionBank[]>(() => loadPersistedBanks().banks);
+  const [activeBankId, setActiveBankIdState] = useState<string>(() => loadPersistedBanks().activeBankId);
+
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const activeQuestionsRef = useRef(activeQuestions);
@@ -71,25 +99,95 @@ export function useGame() {
   const currentIndexRef = useRef(currentQuestionIndex);
   currentIndexRef.current = currentQuestionIndex;
 
-  // Persist settings and questions whenever they change
   useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]);
-  useEffect(() => { saveToLS(LS_QUESTIONS_KEY, questions); }, [questions]);
+  useEffect(() => { saveBanks(questionBanks); }, [questionBanks]);
+  useEffect(() => {
+    try { localStorage.setItem(LS_ACTIVE_BANK_KEY, activeBankId); } catch {}
+  }, [activeBankId]);
 
-  // Stable wrappers that persist to localStorage
   const setSettings = useCallback((s: GameSettings) => {
     setSettingsState(s);
     saveToLS(LS_SETTINGS_KEY, s);
   }, []);
 
-  const setQuestions = useCallback((updater: Question[] | ((prev: Question[]) => Question[])) => {
-    setQuestionsState(prev => {
+  const activeBank = questionBanks.find(b => b.id === activeBankId) ?? questionBanks[0];
+  const questions: Question[] = activeBank?.questions ?? [];
+
+  function setBanks(updater: QuestionBank[] | ((prev: QuestionBank[]) => QuestionBank[])) {
+    setQuestionBanksState(prev => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
-      saveToLS(LS_QUESTIONS_KEY, next);
+      saveBanks(next);
       return next;
     });
+  }
+
+  const addBank = useCallback((name: string) => {
+    const newBank: QuestionBank = {
+      id: 'bank-' + generateId(),
+      name: name.trim() || 'قائمة جديدة',
+      questions: [],
+      createdAt: Date.now(),
+    };
+    setBanks(prev => [...prev, newBank]);
+    setActiveBankIdState(newBank.id);
+    return newBank.id;
   }, []);
 
-  // Team counter for balancing
+  const renameBank = useCallback((bankId: string, name: string) => {
+    setBanks(prev => prev.map(b => b.id === bankId ? { ...b, name: name.trim() || b.name } : b));
+  }, []);
+
+  const deleteBank = useCallback((bankId: string, currentActiveBankId: string, banks: QuestionBank[]) => {
+    if (banks.length <= 1) return;
+    const remaining = banks.filter(b => b.id !== bankId);
+    setBanks(remaining);
+    if (currentActiveBankId === bankId) {
+      setActiveBankIdState(remaining[0].id);
+    }
+  }, []);
+
+  const duplicateBank = useCallback((bankId: string, banks: QuestionBank[]) => {
+    const src = banks.find(b => b.id === bankId);
+    if (!src) return;
+    const copy: QuestionBank = {
+      id: 'bank-' + generateId(),
+      name: src.name + ' (نسخة)',
+      questions: src.questions.map(q => ({ ...q, id: generateId() })),
+      createdAt: Date.now(),
+    };
+    setBanks(prev => [...prev, copy]);
+  }, []);
+
+  const setActiveBank = useCallback((bankId: string) => {
+    setActiveBankIdState(bankId);
+    try { localStorage.setItem(LS_ACTIVE_BANK_KEY, bankId); } catch {}
+  }, []);
+
+  const addQuestion = useCallback((q: Omit<Question, 'id'>, targetBankId?: string) => {
+    const newQ: Question = { ...q, id: generateId() };
+    setBanks(prev => prev.map(b =>
+      b.id === (targetBankId ?? activeBankId)
+        ? { ...b, questions: [...b.questions, newQ] }
+        : b
+    ));
+  }, [activeBankId]);
+
+  const updateQuestion = useCallback((id: string, q: Partial<Question>, targetBankId?: string) => {
+    setBanks(prev => prev.map(b =>
+      b.id === (targetBankId ?? activeBankId)
+        ? { ...b, questions: b.questions.map(item => item.id === id ? { ...item, ...q } : item) }
+        : b
+    ));
+  }, [activeBankId]);
+
+  const deleteQuestion = useCallback((id: string, targetBankId?: string) => {
+    setBanks(prev => prev.map(b =>
+      b.id === (targetBankId ?? activeBankId)
+        ? { ...b, questions: b.questions.filter(item => item.id !== id) }
+        : b
+    ));
+  }, [activeBankId]);
+
   const teamCounterRef = useRef<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
 
   const startGame = useCallback(() => {
@@ -102,7 +200,7 @@ export function useGame() {
     setShowingResult(false);
     setScreen('question');
     setQuestionStartTime(Date.now());
-    teamCounterRef.current = { 1: 1, 2: 0 }; // host is team 1
+    teamCounterRef.current = { 1: 1, 2: 0 };
   }, [questions, settings]);
 
   const submitAnswer = useCallback((submission: AnswerSubmission) => {
@@ -126,7 +224,6 @@ export function useGame() {
         if (explicitTeam) {
           assignedTeam = explicitTeam;
         } else {
-          // Balance teams
           const counts = teamCounterRef.current;
           assignedTeam = counts[1] <= counts[2] ? 1 : 2;
         }
@@ -182,7 +279,6 @@ export function useGame() {
     return next;
   }
 
-  // Called when timer auto-expires — reveals answer in question screen
   const revealAnswer = useCallback(() => {
     const currentQ = activeQuestionsRef.current[currentIndexRef.current];
     if (!currentQ) return;
@@ -191,7 +287,6 @@ export function useGame() {
     setPlayers(prev => calcScores(currentQ, snap, prev));
   }, []);
 
-  // Called when host taps "next" — calculate scores + go to team-score screen
   const revealAndGoToTeamScore = useCallback(() => {
     const currentQ = activeQuestionsRef.current[currentIndexRef.current];
     if (!currentQ) return;
@@ -201,7 +296,6 @@ export function useGame() {
     setScreen('team-score');
   }, []);
 
-  // Called from team-score screen — advance to next question or final
   const nextQuestion = useCallback(() => {
     const nextIndex = currentIndexRef.current + 1;
     if (nextIndex >= activeQuestionsRef.current.length) {
@@ -255,23 +349,13 @@ export function useGame() {
     return { team1: t1, team2: t2, team1Count: t1Count, team2Count: t2Count };
   }, [players]);
 
-  const addQuestion = useCallback((q: Omit<Question, 'id'>) => {
-    setQuestions(prev => [...prev, { ...q, id: generateId() }]);
-  }, []);
-
-  const updateQuestion = useCallback((id: string, q: Partial<Question>) => {
-    setQuestions(prev => prev.map(item => item.id === id ? { ...item, ...q } : item));
-  }, []);
-
-  const deleteQuestion = useCallback((id: string) => {
-    setQuestions(prev => prev.filter(item => item.id !== id));
-  }, []);
-
   return {
     screen, setScreen,
     currentQuestionIndex,
     activeQuestions,
     questions,
+    questionBanks,
+    activeBankId,
     players,
     answers,
     questionStartTime,
@@ -290,6 +374,11 @@ export function useGame() {
     getTeamScores,
     addQuestion,
     updateQuestion,
-    deleteQuestion
+    deleteQuestion,
+    addBank,
+    renameBank,
+    deleteBank: (bankId: string) => deleteBank(bankId, activeBankId, questionBanks),
+    duplicateBank: (bankId: string) => duplicateBank(bankId, questionBanks),
+    setActiveBank,
   };
 }

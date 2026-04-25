@@ -12,6 +12,13 @@ export interface Question {
   imageUrl?: string;
 }
 
+export interface QuestionBank {
+  id: string;
+  name: string;
+  questions: Question[];
+  createdAt: number;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -33,6 +40,7 @@ export interface GameSettings {
   team2Name: string;
   logoUrl: string;
   logoVisible: boolean;
+  tikfinityWsUrl: string;
 }
 
 export type GameScreen =
@@ -43,7 +51,8 @@ export type GameScreen =
   | 'leaderboard'
   | 'manage-questions'
   | 'final'
-  | 'tiktok-guide';
+  | 'tiktok-guide'
+  | 'tikfinity-connect';
 
 export interface GameState {
   screen: GameScreen;

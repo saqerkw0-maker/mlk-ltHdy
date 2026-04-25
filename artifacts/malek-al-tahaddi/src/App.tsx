@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useGame } from './hooks/useGame';
+import { useTikFinity } from './hooks/useTikFinity';
 import { HomeScreen } from './pages/HomeScreen';
 import { SettingsScreen } from './pages/SettingsScreen';
 import { QuestionScreen } from './pages/QuestionScreen';
@@ -7,6 +8,7 @@ import { TeamScoreScreen } from './pages/TeamScoreScreen';
 import { FinalScreen } from './pages/FinalScreen';
 import { ManageQuestionsScreen } from './pages/ManageQuestionsScreen';
 import { TikTokGuideScreen } from './pages/TikTokGuideScreen';
+import { TikFinityConnectScreen } from './pages/TikFinityConnectScreen';
 
 export default function App() {
   const {
@@ -14,6 +16,8 @@ export default function App() {
     currentQuestionIndex,
     activeQuestions,
     questions,
+    questionBanks,
+    activeBankId,
     players,
     answers,
     questionStartTime,
@@ -32,7 +36,14 @@ export default function App() {
     addQuestion,
     updateQuestion,
     deleteQuestion,
+    addBank,
+    renameBank,
+    deleteBank,
+    duplicateBank,
+    setActiveBank,
   } = useGame();
+
+  const tikfinity = useTikFinity(submitAnswer);
 
   useEffect(() => {
     document.title = settings.competitionName || 'ملك التحدي';
@@ -51,7 +62,10 @@ export default function App() {
         onSettings={() => setScreen('settings')}
         onManageQuestions={() => setScreen('manage-questions')}
         onTikTokGuide={() => setScreen('tiktok-guide')}
+        onTikFinityConnect={() => setScreen('tikfinity-connect')}
         totalQuestions={questions.length}
+        tikfinityStatus={tikfinity.status}
+        tikfinityEnabled={tikfinity.enabled}
       />
     );
   }
@@ -70,9 +84,16 @@ export default function App() {
     return (
       <ManageQuestionsScreen
         questions={questions}
+        questionBanks={questionBanks}
+        activeBankId={activeBankId}
         onAdd={addQuestion}
         onUpdate={updateQuestion}
         onDelete={deleteQuestion}
+        onAddBank={addBank}
+        onRenameBank={renameBank}
+        onDeleteBank={deleteBank}
+        onDuplicateBank={duplicateBank}
+        onSetActiveBank={setActiveBank}
         onBack={() => setScreen('home')}
       />
     );
@@ -81,6 +102,24 @@ export default function App() {
   if (screen === 'tiktok-guide') {
     return (
       <TikTokGuideScreen
+        onBack={() => setScreen('home')}
+      />
+    );
+  }
+
+  if (screen === 'tikfinity-connect') {
+    return (
+      <TikFinityConnectScreen
+        wsUrl={tikfinity.wsUrl}
+        status={tikfinity.status}
+        enabled={tikfinity.enabled}
+        messageCount={tikfinity.messageCount}
+        answerCount={tikfinity.answerCount}
+        lastMessage={tikfinity.lastMessage}
+        onSaveUrl={tikfinity.saveUrl}
+        onTest={tikfinity.testConnection}
+        onEnable={tikfinity.enableConnection}
+        onDisable={tikfinity.disableConnection}
         onBack={() => setScreen('home')}
       />
     );

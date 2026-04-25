@@ -1,5 +1,6 @@
-import { Trophy, Settings, Play, TrendingUp, Users, Wifi } from 'lucide-react';
+import { Trophy, Settings, Play, TrendingUp, Users, Wifi, Radio, CheckCircle, XCircle, Loader } from 'lucide-react';
 import type { GameSettings } from '../types';
+import type { TikFinityStatus } from '../hooks/useTikFinity';
 
 interface Props {
   settings: GameSettings;
@@ -7,10 +8,36 @@ interface Props {
   onSettings: () => void;
   onManageQuestions: () => void;
   onTikTokGuide: () => void;
+  onTikFinityConnect: () => void;
   totalQuestions: number;
+  tikfinityStatus: TikFinityStatus;
+  tikfinityEnabled: boolean;
 }
 
-export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, onTikTokGuide, totalQuestions }: Props) {
+function TikFinityBadge({ status, enabled }: { status: TikFinityStatus; enabled: boolean }) {
+  if (!enabled) return null;
+  if (status === 'connected') return (
+    <span className="flex items-center gap-1 text-xs font-black text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+      <CheckCircle className="w-3 h-3" /> متصل
+    </span>
+  );
+  if (status === 'connecting') return (
+    <span className="flex items-center gap-1 text-xs font-black text-yellow-400 bg-yellow-500/15 border border-yellow-500/30 px-2 py-0.5 rounded-full">
+      <Loader className="w-3 h-3 animate-spin" /> جارٍ الاتصال
+    </span>
+  );
+  if (status === 'error') return (
+    <span className="flex items-center gap-1 text-xs font-black text-red-400 bg-red-500/15 border border-red-500/30 px-2 py-0.5 rounded-full">
+      <XCircle className="w-3 h-3" /> خطأ
+    </span>
+  );
+  return null;
+}
+
+export function HomeScreen({
+  settings, onStart, onSettings, onManageQuestions, onTikTokGuide,
+  onTikFinityConnect, totalQuestions, tikfinityStatus, tikfinityEnabled
+}: Props) {
   return (
     <div className="min-h-screen bg-electric flex flex-col items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute inset-0 pointer-events-none">
@@ -101,6 +128,23 @@ export function HomeScreen({ settings, onStart, onSettings, onManageQuestions, o
             إدارة الأسئلة
           </button>
         </div>
+
+        {/* TikFinity connect */}
+        <button
+          onClick={onTikFinityConnect}
+          data-testid="button-tikfinity-connect"
+          className={`w-full py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 border ${
+            tikfinityEnabled && tikfinityStatus === 'connected'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              : tikfinityEnabled
+              ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-300'
+              : 'bg-card border-border text-muted-foreground hover:border-blue-500/30'
+          }`}
+        >
+          <Radio className={`w-4 h-4 ${tikfinityEnabled && tikfinityStatus === 'connected' ? 'text-emerald-400' : 'text-blue-400'}`} />
+          الربط التلقائي مع TikFinity
+          <TikFinityBadge status={tikfinityStatus} enabled={tikfinityEnabled} />
+        </button>
 
         {/* TikTok guide */}
         <button
