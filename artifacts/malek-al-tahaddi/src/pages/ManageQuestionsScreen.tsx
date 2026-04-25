@@ -21,10 +21,11 @@ interface Props {
   onBack: () => void;
 }
 
-const EMPTY_FORM = {
+type CorrectKey = 'A' | 'B' | 'C' | 'D';
+const EMPTY_FORM: { text: string; options: Record<CorrectKey, string>; correct: CorrectKey; category: string; imageUrl: string } = {
   text: '',
   options: { A: '', B: '', C: '', D: '' },
-  correct: 'A' as const,
+  correct: 'A',
   category: '',
   imageUrl: ''
 };

@@ -170,19 +170,13 @@ export function announcePhrase(
   }
 }
 
-/** Speak an arbitrary custom text (used for settings preview). */
+/** Speak an arbitrary Arabic text string directly. */
 export function speakText(
   text: string,
   style: VoiceStyle = 'gulf-energetic',
   volume = 0.9,
   onResult?: (r: SpeechResult) => void,
 ): void {
-  announcePhrase('fastestReveal', style, volume, (r) => {
-    // Override: directly speak custom text
-    void r; // ignore the library result
-    onResult?.(r);
-  });
-  // Actually just re-implement inline:
   try {
     if (!('speechSynthesis' in window)) {
       onResult?.({ success: false, error: 'المتصفح لا يدعم تحويل النص إلى كلام' });

@@ -5,12 +5,11 @@ import { announcePhrase } from '../utils/arabicSpeech';
 import type { VoiceStyle } from '../utils/arabicSpeech';
 
 const SFX_META: { key: SfxEvent; label: string; emoji: string }[] = [
-  { key: 'roundStart',    label: 'بداية الجولة',       emoji: '🚀' },
-  { key: 'correct',       label: 'إجابة صحيحة',        emoji: '✅' },
-  { key: 'wrong',         label: 'إجابة خاطئة',        emoji: '❌' },
-  { key: 'fastestReveal', label: 'إعلان الأسرع',       emoji: '⚡' },
-  { key: 'winner',        label: 'فوز المركز الأول',   emoji: '🏆' },
-  { key: 'gameEnd',       label: 'نهاية المسابقة',      emoji: '🎊' },
+  { key: 'roundStart',    label: 'بداية الجولة',   emoji: '🚀' },
+  { key: 'fastestReveal', label: 'إعلان الأسرع',   emoji: '⚡' },
+  { key: 'correct',       label: 'إجابة صحيحة',    emoji: '✅' },
+  { key: 'wrong',         label: 'إجابة خاطئة',    emoji: '❌' },
+  { key: 'gameEnd',       label: 'نهاية المسابقة',  emoji: '🎊' },
 ];
 
 interface Props {
