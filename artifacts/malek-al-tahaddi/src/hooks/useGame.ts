@@ -31,22 +31,17 @@ const DEFAULT_SETTINGS: GameSettings = {
   gameMode: 'teams',
 };
 
-const LS_SETTINGS_KEY = 'mtc-settings-v1';
-const LS_BANKS_KEY = 'mtc-banks-v1';
-const LS_ACTIVE_BANK_KEY = 'mtc-active-bank-v1';
-const LS_LEGACY_QUESTIONS_KEY = 'mtc-questions-v1';
-
-function loadPersistedSettings(): GameSettings {
+function loadPersistedSettings(key: string): GameSettings {
   try {
-    const raw = localStorage.getItem(LS_SETTINGS_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
   } catch {}
   return DEFAULT_SETTINGS;
 }
 
-function loadLegacyQuestions(): Question[] {
+function loadLegacyQuestions(key: string): Question[] {
   try {
-    const raw = localStorage.getItem(LS_LEGACY_QUESTIONS_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -55,13 +50,17 @@ function loadLegacyQuestions(): Question[] {
   return defaultQuestions;
 }
 
-function loadPersistedBanks(): { banks: QuestionBank[]; activeBankId: string } {
+function loadPersistedBanks(
+  banksKey: string,
+  activeKey: string,
+  legacyKey: string,
+): { banks: QuestionBank[]; activeBankId: string } {
   try {
-    const raw = localStorage.getItem(LS_BANKS_KEY);
+    const raw = localStorage.getItem(banksKey);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const activeId = localStorage.getItem(LS_ACTIVE_BANK_KEY) ?? parsed[0].id;
+        const activeId = localStorage.getItem(activeKey) ?? parsed[0].id;
         const validId = parsed.find((b: QuestionBank) => b.id === activeId) ? activeId : parsed[0].id;
         return { banks: parsed, activeBankId: validId };
       }
@@ -70,22 +69,27 @@ function loadPersistedBanks(): { banks: QuestionBank[]; activeBankId: string } {
   const defaultBank: QuestionBank = {
     id: 'bank-default',
     name: 'الأسئلة الافتراضية',
-    questions: loadLegacyQuestions(),
+    questions: loadLegacyQuestions(legacyKey),
     createdAt: Date.now(),
   };
   return { banks: [defaultBank], activeBankId: defaultBank.id };
 }
 
-function saveBanks(banks: QuestionBank[]) {
-  try { localStorage.setItem(LS_BANKS_KEY, JSON.stringify(banks)); } catch {}
+function saveBanks(banksKey: string, banks: QuestionBank[]) {
+  try { localStorage.setItem(banksKey, JSON.stringify(banks)); } catch {}
 }
 
 function saveToLS(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
 
-export function useGame() {
-  const [settings, setSettingsState] = useState<GameSettings>(loadPersistedSettings);
+export function useGame(username: string) {
+  const LS_SETTINGS_KEY = `mtc-settings-v1:${username}`;
+  const LS_BANKS_KEY = `mtc-banks-v1:${username}`;
+  const LS_ACTIVE_BANK_KEY = `mtc-active-bank-v1:${username}`;
+  const LS_LEGACY_QUESTIONS_KEY = `mtc-questions-v1:${username}`;
+
+  const [settings, setSettingsState] = useState<GameSettings>(() => loadPersistedSettings(LS_SETTINGS_KEY));
   const [screen, setScreen] = useState<GameScreen>('home');
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [players, setPlayers] = useState<Map<string, Player>>(new Map());
@@ -96,8 +100,12 @@ export function useGame() {
   const [floatingAnswers, setFloatingAnswers] = useState<{ id: string; name: string; answer: string; team: 1 | 2 }[]>([]);
   const [manualCorrectAnswer, setManualCorrectAnswer] = useState<string | null>(null);
 
-  const [questionBanks, setQuestionBanksState] = useState<QuestionBank[]>(() => loadPersistedBanks().banks);
-  const [activeBankId, setActiveBankIdState] = useState<string>(() => loadPersistedBanks().activeBankId);
+  const [questionBanks, setQuestionBanksState] = useState<QuestionBank[]>(
+    () => loadPersistedBanks(LS_BANKS_KEY, LS_ACTIVE_BANK_KEY, LS_LEGACY_QUESTIONS_KEY).banks,
+  );
+  const [activeBankId, setActiveBankIdState] = useState<string>(
+    () => loadPersistedBanks(LS_BANKS_KEY, LS_ACTIVE_BANK_KEY, LS_LEGACY_QUESTIONS_KEY).activeBankId,
+  );
   const [groupTurnTeamWins, setGroupTurnTeamWins] = useState<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
 
   const settingsRef = useRef(settings);
@@ -119,16 +127,16 @@ export function useGame() {
 
   const teamCounterRef = useRef<{ 1: number; 2: number }>({ 1: 0, 2: 0 });
 
-  useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]);
-  useEffect(() => { saveBanks(questionBanks); }, [questionBanks]);
+  useEffect(() => { saveToLS(LS_SETTINGS_KEY, settings); }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { saveBanks(LS_BANKS_KEY, questionBanks); }, [questionBanks]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     try { localStorage.setItem(LS_ACTIVE_BANK_KEY, activeBankId); } catch {}
-  }, [activeBankId]);
+  }, [activeBankId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setSettings = useCallback((s: GameSettings) => {
     setSettingsState(s);
-    saveToLS(LS_SETTINGS_KEY, s);
-  }, []);
+    saveToLS(LS_SETTINGS_KEY, s); // LS_SETTINGS_KEY stable per session
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const activeBank = questionBanks.find(b => b.id === activeBankId) ?? questionBanks[0];
   const questions: Question[] = activeBank?.questions ?? [];
@@ -136,7 +144,7 @@ export function useGame() {
   function setBanks(updater: QuestionBank[] | ((prev: QuestionBank[]) => QuestionBank[])) {
     setQuestionBanksState(prev => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
-      saveBanks(next);
+      saveBanks(LS_BANKS_KEY, next);
       return next;
     });
   }
@@ -180,8 +188,8 @@ export function useGame() {
 
   const setActiveBank = useCallback((bankId: string) => {
     setActiveBankIdState(bankId);
-    try { localStorage.setItem(LS_ACTIVE_BANK_KEY, bankId); } catch {}
-  }, []);
+    try { localStorage.setItem(LS_ACTIVE_BANK_KEY, bankId); } catch {} // LS_ACTIVE_BANK_KEY stable per session
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const addQuestion = useCallback((q: Omit<Question, 'id'>, targetBankId?: string) => {
     const newQ: Question = { ...q, id: generateId() };

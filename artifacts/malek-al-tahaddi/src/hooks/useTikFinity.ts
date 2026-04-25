@@ -3,14 +3,15 @@ import type { AnswerSubmission } from '../types';
 
 export type TikFinityStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
-const LS_URL_KEY = 'mtc-tikfinity-url';
-const LS_ENABLED_KEY = 'mtc-tikfinity-enabled';
-
 export function useTikFinity(
   onSubmitAnswer: (s: AnswerSubmission) => void,
   onTeamJoin?: (playerName: string, team: 1 | 2) => void,
   teamNames?: { team1: string; team2: string },
+  username = '',
 ) {
+  const LS_URL_KEY = `mtc-tikfinity-url:${username}`;
+  const LS_ENABLED_KEY = `mtc-tikfinity-enabled:${username}`;
+
   const [status, setStatus] = useState<TikFinityStatus>('disconnected');
   const [wsUrl, setWsUrlState] = useState<string>(() => localStorage.getItem(LS_URL_KEY) ?? '');
   const [enabled, setEnabled] = useState<boolean>(() => localStorage.getItem(LS_ENABLED_KEY) === 'true');

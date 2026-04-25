@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LogOut, X, Crown, Users, ChevronLeft } from 'lucide-react';
 import { useGame } from './hooks/useGame';
 import { useAuth } from './hooks/useAuth';
+import type { AppUser } from './hooks/useAuth';
 import { setupAudioUnlock } from './utils/audioUnlock';
 import { useTikFinity } from './hooks/useTikFinity';
 import { LoginScreen } from './pages/LoginScreen';
@@ -214,10 +215,18 @@ function EndButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export default function App() {
-  const [showSummary, setShowSummary] = useState(false);
+// ── Per-user game instance (remounts when user changes via key prop) ──
+interface GameAppProps {
+  currentUser: AppUser;
+  onLogout: () => void;
+  addUser: ReturnType<typeof useAuth>['addUser'];
+  removeUser: ReturnType<typeof useAuth>['removeUser'];
+  allUsers: ReturnType<typeof useAuth>['allUsers'];
+  exportUsersCode: ReturnType<typeof useAuth>['exportUsersCode'];
+}
 
-  const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, importUsersCode } = useAuth();
+function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportUsersCode }: GameAppProps) {
+  const [showSummary, setShowSummary] = useState(false);
 
   const {
     screen, setScreen,
@@ -256,15 +265,15 @@ export default function App() {
     deleteBank,
     duplicateBank,
     setActiveBank,
-  } = useGame();
+  } = useGame(currentUser.username);
 
   const tikfinity = useTikFinity(
     submitAnswer,
     screen === 'team-join' ? joinTeam : undefined,
     { team1: settings.team1Name, team2: settings.team2Name },
+    currentUser.username,
   );
 
-  // Unlock Web Audio + Speech Synthesis on first user gesture (mobile fix)
   useEffect(() => setupAudioUnlock(), []);
 
   useEffect(() => {
@@ -277,7 +286,6 @@ export default function App() {
   const currentQuestion = activeQuestions[currentQuestionIndex];
   const isInGame = IN_GAME_SCREENS.has(screen);
 
-  // Saves a record then resets
   function saveAndReset() {
     if (players.size > 0) {
       const rec = buildRecord(players, settings, currentQuestionIndex + 1, activeQuestions.length, groupTurnTeamWins);
@@ -286,7 +294,6 @@ export default function App() {
     resetGame();
   }
 
-  // Saves a record then goes to final screen
   function saveAndGoFinal() {
     if (players.size > 0) {
       const rec = buildRecord(players, settings, activeQuestions.length, activeQuestions.length, groupTurnTeamWins);
@@ -296,19 +303,13 @@ export default function App() {
     setScreen('final');
   }
 
-  // Emergency stop — instant, no modal
   function handleEmergencyStop() {
     setShowSummary(false);
     saveAndReset();
   }
 
-  // Regular end — show summary first
   function handleRegularEnd() {
     setShowSummary(true);
-  }
-
-  if (!currentUser) {
-    return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
   }
 
   if (screen === 'admin-users') {
@@ -334,7 +335,7 @@ export default function App() {
         onTikFinityConnect={() => setScreen('tikfinity-connect')}
         onHistory={() => setScreen('history')}
         onAdminUsers={() => setScreen('admin-users')}
-        onLogout={logout}
+        onLogout={onLogout}
         currentUser={currentUser}
         totalQuestions={questions.length}
         tikfinityStatus={tikfinity.status}
@@ -402,13 +403,9 @@ export default function App() {
   return (
     <div className="relative">
 
-      {/* Regular end button — top right */}
       {isInGame && <EndButton onClick={handleRegularEnd} />}
-
-      {/* Emergency stop — bottom left, always instant */}
       {isInGame && <EmergencyButton onClick={handleEmergencyStop} />}
 
-      {/* Summary modal */}
       {showSummary && (
         <SummaryModal
           players={players}
@@ -484,5 +481,26 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+// ── Auth gate — renders LoginScreen or GameApp (keyed by username so it remounts on user switch) ──
+export default function App() {
+  const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, importUsersCode } = useAuth();
+
+  if (!currentUser) {
+    return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
+  }
+
+  return (
+    <GameApp
+      key={currentUser.username}
+      currentUser={currentUser}
+      onLogout={logout}
+      addUser={addUser}
+      removeUser={removeUser}
+      allUsers={allUsers}
+      exportUsersCode={exportUsersCode}
+    />
   );
 }
