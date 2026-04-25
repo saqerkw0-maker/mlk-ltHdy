@@ -10,18 +10,11 @@ interface Props {
   onNext: () => void;
 }
 
-// ── Rank styling for top 10 ──
+// ── Rank styling for top 3 ──
 const RANK_CONFIG = [
-  { badgeBg: 'bg-yellow-400',    badgeText: 'text-black',     rowBg: 'bg-yellow-400/15', border: 'border-yellow-400/50', nameText: 'text-yellow-200',   scoreText: 'text-yellow-300',  icon: '👑', size: 'text-2xl', scoreSize: 'text-3xl' },
-  { badgeBg: 'bg-gray-300',      badgeText: 'text-gray-900',  rowBg: 'bg-gray-300/10',   border: 'border-gray-300/40',   nameText: 'text-gray-200',     scoreText: 'text-gray-200',    icon: '🥈', size: 'text-xl',  scoreSize: 'text-2xl' },
-  { badgeBg: 'bg-orange-500',    badgeText: 'text-white',     rowBg: 'bg-orange-500/12', border: 'border-orange-500/40', nameText: 'text-orange-200',   scoreText: 'text-orange-300',  icon: '🥉', size: 'text-xl',  scoreSize: 'text-2xl' },
-  { badgeBg: 'bg-blue-500',      badgeText: 'text-white',     rowBg: 'bg-blue-600/10',   border: 'border-blue-500/25',   nameText: 'text-blue-200',     scoreText: 'text-blue-300',    icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
-  { badgeBg: 'bg-purple-500',    badgeText: 'text-white',     rowBg: 'bg-purple-600/10', border: 'border-purple-500/25', nameText: 'text-purple-200',   scoreText: 'text-purple-300',  icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
-  { badgeBg: 'bg-emerald-500',   badgeText: 'text-white',     rowBg: 'bg-emerald-600/10',border: 'border-emerald-500/25',nameText: 'text-emerald-200',  scoreText: 'text-emerald-300', icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
-  { badgeBg: 'bg-pink-500',      badgeText: 'text-white',     rowBg: 'bg-pink-600/10',   border: 'border-pink-500/25',   nameText: 'text-pink-200',     scoreText: 'text-pink-300',    icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
-  { badgeBg: 'bg-cyan-500',      badgeText: 'text-white',     rowBg: 'bg-cyan-600/10',   border: 'border-cyan-500/25',   nameText: 'text-cyan-200',     scoreText: 'text-cyan-300',    icon: '',   size: 'text-lg',  scoreSize: 'text-xl'  },
-  { badgeBg: 'bg-rose-500',      badgeText: 'text-white',     rowBg: 'bg-rose-600/10',   border: 'border-rose-500/25',   nameText: 'text-rose-200',     scoreText: 'text-rose-300',    icon: '',   size: 'text-base',scoreSize: 'text-lg'  },
-  { badgeBg: 'bg-indigo-500',    badgeText: 'text-white',     rowBg: 'bg-indigo-600/10', border: 'border-indigo-500/25', nameText: 'text-indigo-200',   scoreText: 'text-indigo-300',  icon: '',   size: 'text-base',scoreSize: 'text-lg'  },
+  { badgeBg: 'bg-yellow-400',  badgeText: 'text-black',    rowBg: 'bg-yellow-400/18', border: 'border-yellow-400/60', nameText: 'text-yellow-100', scoreText: 'text-yellow-300', icon: '👑', size: 'text-3xl', scoreSize: 'text-4xl' },
+  { badgeBg: 'bg-slate-300',   badgeText: 'text-slate-900',rowBg: 'bg-slate-300/12',  border: 'border-slate-300/50',  nameText: 'text-slate-100',  scoreText: 'text-slate-200',  icon: '🥈', size: 'text-2xl', scoreSize: 'text-3xl' },
+  { badgeBg: 'bg-orange-500',  badgeText: 'text-white',    rowBg: 'bg-orange-500/15', border: 'border-orange-500/50', nameText: 'text-orange-100', scoreText: 'text-orange-300', icon: '🥉', size: 'text-2xl', scoreSize: 'text-3xl' },
 ];
 
 // ── Speed rank styling for fastest 5 ──
@@ -79,48 +72,51 @@ function TeamsHeader({ players, settings }: { players: Map<string, Player>; sett
   );
 }
 
-// ── Top 10 Leaderboard ──
-function TopTen({ players, isTeams, settings }: { players: Map<string, Player>; isTeams: boolean; settings: GameSettings }) {
+// ── Top 3 Leaderboard ──
+function TopThree({ players, isTeams, settings }: { players: Map<string, Player>; isTeams: boolean; settings: GameSettings }) {
   const sorted = Array.from(players.values())
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10);
+    .slice(0, 3);
 
   if (sorted.length === 0) {
     return (
-      <div className="rounded-2xl border border-border bg-card/50 py-8 text-center">
-        <p className="text-muted-foreground font-bold">لا يوجد مشاركون بعد</p>
+      <div className="rounded-2xl border border-border bg-card/50 py-10 text-center">
+        <p className="text-muted-foreground font-bold text-lg">لا يوجد مشاركون بعد</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {sorted.map((p, i) => {
-        const cfg = RANK_CONFIG[i] ?? RANK_CONFIG[RANK_CONFIG.length - 1];
-        const isTop3 = i < 3;
+        const cfg = RANK_CONFIG[i];
         const teamColor = p.team === 1 ? 'text-blue-400' : p.team === 2 ? 'text-purple-400' : '';
 
         return (
           <div
             key={p.id}
-            className={`flex items-center gap-3 px-4 rounded-2xl border ${cfg.rowBg} ${cfg.border} ${isTop3 ? 'py-3.5' : 'py-2.5'}`}
+            className={`flex items-center gap-4 px-5 py-4 rounded-2xl border ${cfg.rowBg} ${cfg.border}`}
           >
-            {/* Rank badge */}
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black flex-shrink-0 ${cfg.badgeBg} ${cfg.badgeText} ${isTop3 ? 'text-base' : 'text-sm'}`}>
-              {cfg.icon || (i + 1)}
+            {/* Rank icon badge */}
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-black flex-shrink-0 ${cfg.badgeBg} ${cfg.badgeText}`}>
+              {cfg.icon}
             </div>
 
             {/* Name + team */}
-            <div className="flex-1 min-w-0 flex flex-col">
+            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
               <span className={`font-black truncate leading-tight ${cfg.nameText} ${cfg.size}`}>
                 {p.name}
-                {p.isCorrect && <span className="text-emerald-400 mr-1.5 text-sm">✓</span>}
               </span>
-              {isTeams && p.team && (
-                <span className={`text-xs font-bold ${teamColor}`}>
-                  {p.team === 1 ? settings.team1Name : settings.team2Name}
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {p.isCorrect && (
+                  <span className="text-emerald-400 font-black text-sm">✓ صحيح</span>
+                )}
+                {isTeams && p.team && (
+                  <span className={`text-sm font-bold ${teamColor}`}>
+                    {p.team === 1 ? settings.team1Name : settings.team2Name}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Score */}
@@ -132,11 +128,18 @@ function TopTen({ players, isTeams, settings }: { players: Map<string, Player>; 
   );
 }
 
-// ── Fastest 5 on current question ──
+// ── Fastest 5 on current question (deduplicated by name) ──
 function FastestFive({ players, questionStartTime }: { players: Map<string, Player>; questionStartTime: number }) {
+  const seenNames = new Set<string>();
   const answered = Array.from(players.values())
     .filter(p => p.answeredAt != null)
     .sort((a, b) => (a.answeredAt ?? 0) - (b.answeredAt ?? 0))
+    .filter(p => {
+      const key = p.name.trim().toLowerCase();
+      if (seenNames.has(key)) return false;
+      seenNames.add(key);
+      return true;
+    })
     .slice(0, 5);
 
   if (answered.length === 0) {
@@ -216,16 +219,14 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
         {/* Teams compact score — teams mode only */}
         {isTeams && <TeamsHeader players={players} settings={settings} />}
 
-        {/* ── Section 1: Top 10 leaderboard ── */}
+        {/* ── Section 1: Top 3 leaderboard ── */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 px-1">
             <Crown className="w-5 h-5 text-yellow-400" />
-            <h2 className="text-white font-black text-lg">العشرة الأوائل</h2>
-            <span className="text-muted-foreground text-sm font-bold">
-              (النقاط الكلية)
-            </span>
+            <h2 className="text-white font-black text-xl">الثلاثة الأوائل</h2>
+            <span className="text-muted-foreground text-sm font-bold">(النقاط الكلية)</span>
           </div>
-          <TopTen players={players} isTeams={isTeams} settings={settings} />
+          <TopThree players={players} isTeams={isTeams} settings={settings} />
         </div>
 
         {/* ── Section 2: Fastest 5 ── */}
