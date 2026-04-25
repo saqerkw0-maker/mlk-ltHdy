@@ -223,9 +223,10 @@ interface GameAppProps {
   removeUser: ReturnType<typeof useAuth>['removeUser'];
   allUsers: ReturnType<typeof useAuth>['allUsers'];
   exportUsersCode: ReturnType<typeof useAuth>['exportUsersCode'];
+  exportUserCode: ReturnType<typeof useAuth>['exportUserCode'];
 }
 
-function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportUsersCode }: GameAppProps) {
+function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportUsersCode, exportUserCode }: GameAppProps) {
   const [showSummary, setShowSummary] = useState(false);
 
   const {
@@ -319,6 +320,7 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
         onAddUser={addUser}
         onRemoveUser={removeUser}
         onExportCode={exportUsersCode}
+        onExportUserCode={exportUserCode}
         onBack={() => setScreen('home')}
       />
     );
@@ -486,7 +488,7 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
 
 // ── Auth gate — renders LoginScreen or GameApp (keyed by username so it remounts on user switch) ──
 export default function App() {
-  const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, importUsersCode } = useAuth();
+  const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, exportUserCode, importUsersCode } = useAuth();
 
   if (!currentUser) {
     return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
@@ -501,6 +503,7 @@ export default function App() {
       removeUser={removeUser}
       allUsers={allUsers}
       exportUsersCode={exportUsersCode}
+      exportUserCode={exportUserCode}
     />
   );
 }

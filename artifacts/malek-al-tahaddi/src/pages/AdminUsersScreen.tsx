@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, UserPlus, Trash2, Crown, Shield, Eye, EyeOff, CheckCircle, Copy, Share2 } from 'lucide-react';
+import { ArrowRight, UserPlus, Trash2, Crown, Shield, Eye, EyeOff, CheckCircle, Copy } from 'lucide-react';
 import type { useAuth } from '../hooks/useAuth';
 
 interface Props {
@@ -7,17 +7,18 @@ interface Props {
   onAddUser: ReturnType<typeof useAuth>['addUser'];
   onRemoveUser: ReturnType<typeof useAuth>['removeUser'];
   onExportCode: ReturnType<typeof useAuth>['exportUsersCode'];
+  onExportUserCode: ReturnType<typeof useAuth>['exportUserCode'];
   onBack: () => void;
 }
 
-export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCode, onBack }: Props) {
+export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportUserCode, onBack }: Props) {
   const [newUsername, setNewUsername] = useState('');
   const [newPin,      setNewPin]      = useState('');
   const [showPin,     setShowPin]     = useState(false);
   const [formError,   setFormError]   = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const [deleting,    setDeleting]    = useState<string | null>(null);
-  const [copied,      setCopied]      = useState(false);
+  const [copiedUser,  setCopiedUser]  = useState<string | null>(null);
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -38,6 +39,15 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCo
       setNewPin('');
       setTimeout(() => setFormSuccess(''), 3000);
     }
+  }
+
+  function handleCopyUserCode(username: string) {
+    const code = onExportUserCode(username);
+    if (!code) return;
+    navigator.clipboard.writeText(code).then(() => {
+      setCopiedUser(username);
+      setTimeout(() => setCopiedUser(null), 3000);
+    });
   }
 
   function confirmDelete(username: string) {
@@ -71,39 +81,9 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCo
         <div className="bg-yellow-500/8 border border-yellow-500/25 rounded-2xl p-4 flex items-start gap-3">
           <Crown className="w-4 h-4 text-yellow-400 flex-shrink-0 mt-0.5" />
           <p className="text-yellow-200/80 text-xs leading-relaxed">
-            أنت المشرف الرئيسي. يمكنك إضافة مستخدمين جدد أو حذفهم. المشرف الرئيسي لا يمكن حذفه.
+            أنت المشرف الرئيسي. يمكنك إضافة مستخدمين جدد أو حذفهم. اضغط "نسخ الرمز" بجانب أي مستخدم لمشاركة حسابه مع جهاز آخر.
           </p>
         </div>
-
-        {/* Export code card */}
-        {allUsers.length > 1 && (
-          <div className="card-glow rounded-2xl p-4 flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-blue-400" />
-              <span className="text-white font-black text-sm">مشاركة الحسابات مع الأجهزة الأخرى</span>
-            </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              انسخ هذا الرمز وأرسله للمستخدمين — يلصقونه في شاشة الدخول مرة واحدة فقط ثم يدخلون باسم المستخدم والرقم السري.
-            </p>
-            <button
-              onClick={() => {
-                const code = onExportCode();
-                navigator.clipboard.writeText(code).then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 3000);
-                });
-              }}
-              className={`w-full py-3 rounded-xl font-black text-sm flex items-center justify-center gap-2 active:scale-95 transition-all ${
-                copied
-                  ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300'
-                  : 'bg-blue-600/20 border border-blue-500/40 text-blue-300'
-              }`}
-            >
-              {copied ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? 'تم النسخ ✓' : 'نسخ رمز الحسابات'}
-            </button>
-          </div>
-        )}
 
         {/* Add user form */}
         <div className="card-glow rounded-2xl p-5 flex flex-col gap-4">
@@ -179,6 +159,8 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCo
           <div className="flex flex-col divide-y divide-border">
             {allUsers.map(user => (
               <div key={user.username} className="px-4 py-3.5 flex items-center gap-3">
+
+                {/* Avatar */}
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
                   user.isAdmin ? 'bg-yellow-500/15 border border-yellow-500/40' : 'bg-card border border-border'
                 }`}>
@@ -187,6 +169,8 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCo
                     : <span className="text-muted-foreground font-black text-sm">{user.username.charAt(0).toUpperCase()}</span>
                   }
                 </div>
+
+                {/* Name */}
                 <div className="flex-1 min-w-0">
                   <p className={`font-black text-sm truncate ${user.isAdmin ? 'text-yellow-300' : 'text-white'}`}>
                     {user.username}
@@ -196,6 +180,7 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCo
                   </p>
                 </div>
 
+                {/* Per-user actions */}
                 {!user.isAdmin && (
                   deleting === user.username ? (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -213,13 +198,33 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportCo
                       </button>
                     </div>
                   ) : (
-                    <button
-                      onClick={() => confirmDelete(user.username)}
-                      className="p-2 rounded-xl bg-red-600/10 border border-red-500/25 text-red-400 active:scale-90 transition-all hover:bg-red-600/20 flex-shrink-0"
-                      title="حذف المستخدم"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {/* Copy this user's code */}
+                      <button
+                        onClick={() => handleCopyUserCode(user.username)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-xs active:scale-95 transition-all ${
+                          copiedUser === user.username
+                            ? 'bg-emerald-600/20 border border-emerald-500/40 text-emerald-300'
+                            : 'bg-blue-600/15 border border-blue-500/30 text-blue-300'
+                        }`}
+                        title="نسخ رمز هذا المستخدم"
+                      >
+                        {copiedUser === user.username
+                          ? <CheckCircle className="w-3.5 h-3.5" />
+                          : <Copy className="w-3.5 h-3.5" />
+                        }
+                        {copiedUser === user.username ? 'تم' : 'نسخ الرمز'}
+                      </button>
+
+                      {/* Delete */}
+                      <button
+                        onClick={() => confirmDelete(user.username)}
+                        className="p-2 rounded-xl bg-red-600/10 border border-red-500/25 text-red-400 active:scale-90 transition-all hover:bg-red-600/20"
+                        title="حذف المستخدم"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   )
                 )}
               </div>

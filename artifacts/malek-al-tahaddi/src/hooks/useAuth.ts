@@ -106,6 +106,14 @@ export function useAuth() {
     return btoa(unescape(encodeURIComponent(JSON.stringify(raw))));
   }, []);
 
+  // Returns a shareable base64 code for a single user only
+  const exportUserCode = useCallback((username: string): string => {
+    const raw = loadUsers();
+    const user = raw.find(u => u.username.toLowerCase() === username.toLowerCase());
+    if (!user) return '';
+    return btoa(unescape(encodeURIComponent(JSON.stringify([user]))));
+  }, []);
+
   // Imports users from a code produced by exportUsersCode; merges without duplicates
   const importUsersCode = useCallback((code: string): 'ok' | 'invalid' | 'empty' => {
     try {
@@ -131,5 +139,5 @@ export function useAuth() {
     }
   }, [setUsers]);
 
-  return { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, importUsersCode };
+  return { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, exportUserCode, importUsersCode };
 }
