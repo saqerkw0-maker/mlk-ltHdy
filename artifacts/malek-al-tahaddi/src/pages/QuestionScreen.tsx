@@ -14,6 +14,7 @@ interface Props {
   questionStartTime: number;
   settings: GameSettings;
   floatingAnswers: { id: string; name: string; answer: string; team: 1 | 2 }[];
+  activeTurnTeam: 1 | 2;
   onReveal: () => void;
   onGoToTeamScore: () => void;
   onSimulateFake: () => void;
@@ -32,7 +33,7 @@ const OPTION_COLORS = {
 
 export function QuestionScreen({
   question, questionIndex, totalQuestions, players, answers,
-  showingResult, questionStartTime, settings, floatingAnswers,
+  showingResult, questionStartTime, settings, floatingAnswers, activeTurnTeam,
   onReveal, onGoToTeamScore, onSimulateFake, onSimulateMultiple, onSubmitAnswer,
 }: Props) {
   const { play } = useSound(settings);
@@ -146,6 +147,8 @@ export function QuestionScreen({
     return `w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl font-black text-lg ${OPTION_COLORS[key].letter}`;
   }
 
+  const isGroupTurn = settings.gameMode === 'group-turn';
+  const turnTeamName = activeTurnTeam === 1 ? settings.team1Name : settings.team2Name;
   const nextBtnText = isFollowers
     ? (isLast ? 'عرض النتائج النهائية' : 'إظهار نتيجة اللاعبين')
     : (isLast ? 'عرض نتيجة الفريقين' : 'إظهار نتيجة الفريقين');
@@ -175,6 +178,22 @@ export function QuestionScreen({
             {showResult ? '✓' : timeLeft}
           </div>
         </div>
+
+        {/* Group-turn banner: which team's question is this? */}
+        {isGroupTurn && (
+          <div className={`w-full rounded-2xl px-4 py-2.5 flex items-center justify-center gap-3 border-2 ${
+            activeTurnTeam === 1
+              ? 'bg-blue-600/20 border-blue-400/70 text-blue-200'
+              : 'bg-red-600/20 border-red-400/70 text-red-200'
+          }`}>
+            <span className="text-xl">{activeTurnTeam === 1 ? '🔵' : '🔴'}</span>
+            <span className="font-black text-sm">
+              {showResult ? 'نتيجة ' : 'سؤال '}
+              <span className="text-white">{turnTeamName}</span>
+            </span>
+            <span className="text-xl">{activeTurnTeam === 1 ? '🔵' : '🔴'}</span>
+          </div>
+        )}
 
         {/* Scoreboard — teams mode: 2 columns; followers mode: live leaderboard */}
         {isFollowers ? (

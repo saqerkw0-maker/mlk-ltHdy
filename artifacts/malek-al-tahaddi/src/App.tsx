@@ -20,7 +20,7 @@ const IN_GAME_SCREENS = new Set(['question', 'team-score', 'final']);
 // ── Build competition record from current state ──
 function buildRecord(
   players: Map<string, Player>,
-  settings: { gameMode: 'teams' | 'followers'; competitionName: string; team1Name: string; team2Name: string },
+  settings: { gameMode: 'teams' | 'followers' | 'group-turn'; competitionName: string; team1Name: string; team2Name: string },
   questionsPlayed: number,
   totalQuestions: number,
 ): CompetitionRecord {
@@ -32,7 +32,7 @@ function buildRecord(
   });
 
   let winner = '';
-  if (settings.gameMode === 'teams') {
+  if (settings.gameMode === 'teams' || settings.gameMode === 'group-turn') {
     if (t1Score > t2Score) winner = settings.team1Name;
     else if (t2Score > t1Score) winner = settings.team2Name;
     else winner = 'تعادل';
@@ -59,7 +59,7 @@ function buildRecord(
 // ── Summary Modal (regular end) ──
 interface SummaryModalProps {
   players: Map<string, Player>;
-  settings: { gameMode: 'teams' | 'followers'; team1Name: string; team2Name: string };
+  settings: { gameMode: 'teams' | 'followers' | 'group-turn'; team1Name: string; team2Name: string };
   onContinue: () => void;
   onGoFinal: () => void;
   onGoHome: () => void;
@@ -210,6 +210,7 @@ export default function App() {
   const {
     screen, setScreen,
     currentQuestionIndex,
+    activeTurnTeam,
     activeQuestions,
     questions,
     questionBanks,
@@ -388,6 +389,7 @@ export default function App() {
           questionStartTime={questionStartTime}
           settings={settings}
           floatingAnswers={floatingAnswers}
+          activeTurnTeam={activeTurnTeam}
           onReveal={revealAnswer}
           onGoToTeamScore={revealAndGoToTeamScore}
           onSimulateFake={simulateFakeAnswer}

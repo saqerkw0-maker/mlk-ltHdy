@@ -176,36 +176,62 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
             <Gamepad2 className="w-4 h-4 text-yellow-400" />
             <span className="text-sm font-bold text-white">وضع اللعب</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-2">
+            {/* Teams */}
             <button
               onClick={() => handleChange('gameMode', 'teams')}
-              className={`py-4 rounded-2xl font-black text-sm flex flex-col items-center gap-2 border-2 transition-all active:scale-95 ${
-                settings.gameMode !== 'followers'
+              className={`w-full py-3 px-4 rounded-2xl font-bold text-sm flex items-center gap-3 border-2 transition-all active:scale-95 ${
+                settings.gameMode === 'teams'
                   ? 'bg-blue-600/25 border-blue-400 text-blue-200'
                   : 'bg-background border-border text-muted-foreground hover:border-blue-500/40'
               }`}
             >
-              <Users className="w-6 h-6" />
-              <span>الفريقين</span>
-              <span className="text-xs font-bold opacity-70">فريق أ ضد فريق ب</span>
+              <Users className="w-5 h-5 flex-shrink-0" />
+              <span className="flex-1 text-right">
+                <span className="block font-black">الفريقين</span>
+                <span className="block text-xs opacity-70">كل الأسئلة للفريقين معاً</span>
+              </span>
+              {settings.gameMode === 'teams' && <CheckCircle className="w-4 h-4 text-blue-400 flex-shrink-0" />}
             </button>
+            {/* Group-turn */}
+            <button
+              onClick={() => handleChange('gameMode', 'group-turn')}
+              className={`w-full py-3 px-4 rounded-2xl font-bold text-sm flex items-center gap-3 border-2 transition-all active:scale-95 ${
+                settings.gameMode === 'group-turn'
+                  ? 'bg-orange-600/25 border-orange-400 text-orange-200'
+                  : 'bg-background border-border text-muted-foreground hover:border-orange-500/40'
+              }`}
+            >
+              <span className="text-xl flex-shrink-0">🔄</span>
+              <span className="flex-1 text-right">
+                <span className="block font-black">تحدي الدوريات</span>
+                <span className="block text-xs opacity-70">كل سؤال لفريق بالتناوب</span>
+              </span>
+              {settings.gameMode === 'group-turn' && <CheckCircle className="w-4 h-4 text-orange-400 flex-shrink-0" />}
+            </button>
+            {/* Followers */}
             <button
               onClick={() => handleChange('gameMode', 'followers')}
-              className={`py-4 rounded-2xl font-black text-sm flex flex-col items-center gap-2 border-2 transition-all active:scale-95 ${
+              className={`w-full py-3 px-4 rounded-2xl font-bold text-sm flex items-center gap-3 border-2 transition-all active:scale-95 ${
                 settings.gameMode === 'followers'
                   ? 'bg-emerald-600/25 border-emerald-400 text-emerald-200'
                   : 'bg-background border-border text-muted-foreground hover:border-emerald-500/40'
               }`}
             >
-              <MessageSquare className="w-6 h-6" />
-              <span>المتابعين</span>
-              <span className="text-xs font-bold opacity-70">لوحة صدارة فردية</span>
+              <MessageSquare className="w-5 h-5 flex-shrink-0" />
+              <span className="flex-1 text-right">
+                <span className="block font-black">المتابعين</span>
+                <span className="block text-xs opacity-70">لوحة صدارة فردية</span>
+              </span>
+              {settings.gameMode === 'followers' && <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
             </button>
           </div>
           <p className="text-muted-foreground text-xs leading-relaxed bg-card rounded-xl p-3 border border-border">
             {settings.gameMode === 'followers'
-              ? '📲 وضع المتابعين: كل مشارك يُحسب بشكل فردي في لوحة الصدارة. الأسماء تأتي من تعليقات TikTok عبر TikFinity، أو عبر المحاكاة المحلية للاختبار.'
-              : '👥 وضع الفريقين: المشاركون يُوزَّعون تلقائياً على فريقين. النقاط تُجمع لكل فريق وتُعرض بعد كل سؤال.'
+              ? '📲 وضع المتابعين: كل مشارك يُحسب بشكل فردي في لوحة الصدارة. مناسب للتحدي الجماعي المفتوح.'
+              : settings.gameMode === 'group-turn'
+              ? '🔄 تحدي الدوريات: كل سؤال لفريق بالتناوب — سؤال للفريق الأول، ثم سؤال للفريق الثاني. المشاركون الجدد يُسجَّلون في الفريق الذي يملك السؤال الحالي. نفس آلية جمع النقاط والتتويج.'
+              : '👥 وضع الفريقين: جميع الأسئلة للفريقين في نفس الوقت. المشاركون يُوزَّعون تلقائياً وتُجمع نقاطهم لصالح فريقهم.'
             }
           </p>
         </div>

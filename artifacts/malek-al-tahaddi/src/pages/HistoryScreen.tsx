@@ -9,7 +9,8 @@ interface Props {
 
 function RecordCard({ record }: { record: CompetitionRecord }) {
   const [expanded, setExpanded] = useState(false);
-  const isTeams = record.gameMode === 'teams';
+  const isTeams = record.gameMode === 'teams' || record.gameMode === 'group-turn';
+  const isGroupTurn = record.gameMode === 'group-turn';
   const t1Wins = record.team1Score > record.team2Score;
   const t2Wins = record.team2Score > record.team1Score;
   const tied = record.team1Score === record.team2Score;
@@ -19,9 +20,13 @@ function RecordCard({ record }: { record: CompetitionRecord }) {
       {/* Header row */}
       <div className="flex items-start gap-3">
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-          isTeams ? 'bg-blue-600/20 border border-blue-500/30' : 'bg-emerald-600/20 border border-emerald-500/30'
+          isGroupTurn ? 'bg-orange-600/20 border border-orange-500/30'
+          : isTeams ? 'bg-blue-600/20 border border-blue-500/30'
+          : 'bg-emerald-600/20 border border-emerald-500/30'
         }`}>
-          {isTeams
+          {isGroupTurn
+            ? <span className="text-lg">🔄</span>
+            : isTeams
             ? <Users className="w-5 h-5 text-blue-400" />
             : <MessageSquare className="w-5 h-5 text-emerald-400" />
           }
@@ -34,9 +39,11 @@ function RecordCard({ record }: { record: CompetitionRecord }) {
           </p>
         </div>
         <span className={`text-xs font-black px-2 py-0.5 rounded-full flex-shrink-0 ${
-          isTeams ? 'bg-blue-600/20 text-blue-300' : 'bg-emerald-600/20 text-emerald-300'
+          isGroupTurn ? 'bg-orange-600/20 text-orange-300'
+          : isTeams ? 'bg-blue-600/20 text-blue-300'
+          : 'bg-emerald-600/20 text-emerald-300'
         }`}>
-          {isTeams ? 'فريقين' : 'متابعين'}
+          {isGroupTurn ? 'دوريات' : isTeams ? 'فريقين' : 'متابعين'}
         </span>
       </div>
 

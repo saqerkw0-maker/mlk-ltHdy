@@ -48,13 +48,13 @@ export interface GameSettings {
   logoUrl: string;
   logoVisible: boolean;
   tikfinityWsUrl: string;
-  gameMode: 'teams' | 'followers';
+  gameMode: 'teams' | 'followers' | 'group-turn';
 }
 
 export interface CompetitionRecord {
   id: string;
   date: number;
-  gameMode: 'teams' | 'followers';
+  gameMode: 'teams' | 'followers' | 'group-turn';
   competitionName: string;
   team1Name: string;
   team2Name: string;

@@ -219,10 +219,17 @@ export function useGame() {
     answeredThisQuestionRef.current = new Set();
   }, [questions, settings]);
 
+  // Which team owns the current question (group-turn mode only)
+  const activeTurnTeam: 1 | 2 = currentQuestionIndex % 2 === 0 ? 1 : 2;
+
   const submitAnswer = useCallback((submission: AnswerSubmission) => {
     const { playerName, answer, timestamp, team: explicitTeam } = submission;
     const pid = playerName.toLowerCase().replace(/\s/g, '_');
-    const isFollowersMode = settingsRef.current.gameMode === 'followers';
+    const mode = settingsRef.current.gameMode;
+    const isFollowersMode = mode === 'followers';
+    const isGroupTurn = mode === 'group-turn';
+    // In group-turn mode: active team is determined by current question index
+    const currentTurnTeam: 1 | 2 = currentIndexRef.current % 2 === 0 ? 1 : 2;
 
     // Check if this player already answered the CURRENT question
     const isFirstAnswerThisQuestion = !answeredThisQuestionRef.current.has(pid);
@@ -253,6 +260,10 @@ export function useGame() {
       } else {
         if (isFollowersMode) {
           assignedTeam = 1;
+        } else if (isGroupTurn) {
+          // New players join whatever team is active right now
+          assignedTeam = currentTurnTeam;
+          teamCounterRef.current[assignedTeam]++;
         } else if (explicitTeam) {
           assignedTeam = explicitTeam;
         } else {
@@ -302,17 +313,22 @@ export function useGame() {
   function calcScores(
     currentQ: Question,
     answersSnap: Map<string, { answer: string; answeredAt: number }>,
-    prevPlayers: Map<string, Player>
+    prevPlayers: Map<string, Player>,
+    activeTeamFilter?: 1 | 2   // group-turn mode: only this team's answers score
   ) {
     const next = new Map(prevPlayers);
     const correctAnswer = currentQ.correct;
     let fastestCorrectTime = Infinity;
 
-    // Find fastest CORRECT answer time
-    answersSnap.forEach(val => {
-      if (val.answer === correctAnswer) {
-        fastestCorrectTime = Math.min(fastestCorrectTime, val.answeredAt);
+    // Find fastest CORRECT answer time — only within the eligible players
+    answersSnap.forEach((val, pid) => {
+      if (val.answer !== correctAnswer) return;
+      // In group-turn mode, only the active team scores
+      if (activeTeamFilter !== undefined) {
+        const player = next.get(pid);
+        if (!player || player.team !== activeTeamFilter) return;
       }
+      fastestCorrectTime = Math.min(fastestCorrectTime, val.answeredAt);
     });
 
     // Award points — each player in answers gets scored exactly once
@@ -320,19 +336,22 @@ export function useGame() {
       const player = next.get(pid);
       if (!player) return;
 
-      const isCorrect = val.answer === correctAnswer;
+      // In group-turn mode, skip players who aren't on the active team
+      const eligibleToScore = activeTeamFilter === undefined || player.team === activeTeamFilter;
+
+      const isCorrect = eligibleToScore && val.answer === correctAnswer;
       const isFastest = isCorrect && val.answeredAt === fastestCorrectTime;
 
       next.set(pid, {
         ...player,
-        score: isCorrect ? player.score + 1 : player.score,  // ← accumulates across questions
+        score: isCorrect ? player.score + 1 : player.score,
         isCorrect,
         isFastest,
         streak: isCorrect ? (player.streak ?? 0) + 1 : 0,
       });
     });
 
-    // For players who did NOT answer this question, preserve their score but clear isCorrect/isFastest
+    // For players who did NOT answer this question, preserve score but clear isCorrect/isFastest
     next.forEach((player, pid) => {
       if (!answersSnap.has(pid)) {
         next.set(pid, { ...player, isCorrect: false, isFastest: false });
@@ -350,7 +369,10 @@ export function useGame() {
     if (scoresCalcIndexRef.current !== idx) {
       scoresCalcIndexRef.current = idx;
       const snap = new Map(answersRef.current);
-      setPlayers(prev => calcScores(currentQ, snap, prev));
+      const teamFilter = settingsRef.current.gameMode === 'group-turn'
+        ? ((idx % 2 === 0 ? 1 : 2) as 1 | 2)
+        : undefined;
+      setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter));
     }
   }, []);
 
@@ -361,7 +383,10 @@ export function useGame() {
     if (scoresCalcIndexRef.current !== idx) {
       scoresCalcIndexRef.current = idx;
       const snap = new Map(answersRef.current);
-      setPlayers(prev => calcScores(currentQ, snap, prev));
+      const teamFilter = settingsRef.current.gameMode === 'group-turn'
+        ? ((idx % 2 === 0 ? 1 : 2) as 1 | 2)
+        : undefined;
+      setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter));
     }
     setShowingResult(false);
     setScreen('team-score');
@@ -427,6 +452,7 @@ export function useGame() {
   return {
     screen, setScreen,
     currentQuestionIndex,
+    activeTurnTeam,
     activeQuestions,
     questions,
     questionBanks,

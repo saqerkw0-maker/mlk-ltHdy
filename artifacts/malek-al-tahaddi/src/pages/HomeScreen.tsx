@@ -82,6 +82,21 @@ export function HomeScreen({
               <p className="text-muted-foreground text-xs mt-0.5">لوحة صدارة فردية — النقاط لكل مشارك</p>
             </div>
           </div>
+        ) : settings.gameMode === 'group-turn' ? (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <div className="flex-1 card-glow rounded-xl p-3 text-center border border-blue-500/30">
+                <p className="text-blue-300 font-black text-sm truncate">{settings.team1Name}</p>
+                <p className="text-muted-foreground text-xs mt-0.5">الفريق الأول</p>
+              </div>
+              <div className="text-muted-foreground font-black text-lg px-1">🔄</div>
+              <div className="flex-1 card-glow rounded-xl p-3 text-center border border-red-500/30">
+                <p className="text-red-300 font-black text-sm truncate">{settings.team2Name}</p>
+                <p className="text-muted-foreground text-xs mt-0.5">الفريق الثاني</p>
+              </div>
+            </div>
+            <p className="text-orange-400/80 text-xs text-center font-bold">تحدي الدوريات — كل سؤال لفريق بالتناوب</p>
+          </div>
         ) : (
           <div className="flex items-center gap-2">
             <div className="flex-1 card-glow rounded-xl p-3 text-center border border-blue-500/30">
