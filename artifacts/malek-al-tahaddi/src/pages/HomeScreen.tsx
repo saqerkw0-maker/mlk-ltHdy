@@ -1,4 +1,4 @@
-import { Trophy, Settings, Play, TrendingUp, Users, Wifi, Radio, CheckCircle, XCircle, Loader } from 'lucide-react';
+import { Trophy, Settings, Play, TrendingUp, Users, Wifi, Radio, CheckCircle, XCircle, Loader, History } from 'lucide-react';
 import type { GameSettings } from '../types';
 import type { TikFinityStatus } from '../hooks/useTikFinity';
 
@@ -9,6 +9,7 @@ interface Props {
   onManageQuestions: () => void;
   onTikTokGuide: () => void;
   onTikFinityConnect: () => void;
+  onHistory: () => void;
   totalQuestions: number;
   tikfinityStatus: TikFinityStatus;
   tikfinityEnabled: boolean;
@@ -36,7 +37,7 @@ function TikFinityBadge({ status, enabled }: { status: TikFinityStatus; enabled:
 
 export function HomeScreen({
   settings, onStart, onSettings, onManageQuestions, onTikTokGuide,
-  onTikFinityConnect, totalQuestions, tikfinityStatus, tikfinityEnabled
+  onTikFinityConnect, onHistory, totalQuestions, tikfinityStatus, tikfinityEnabled
 }: Props) {
   return (
     <div className="min-h-screen bg-electric flex flex-col items-center justify-center p-4 relative overflow-hidden">
@@ -138,6 +139,16 @@ export function HomeScreen({
             إدارة الأسئلة
           </button>
         </div>
+
+        {/* History button */}
+        <button
+          onClick={onHistory}
+          data-testid="button-history"
+          className="w-full py-3.5 rounded-xl bg-card border border-border hover:border-yellow-400/30 text-muted-foreground font-bold text-sm flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
+        >
+          <History className="w-4 h-4 text-yellow-400" />
+          سجل المسابقات
+        </button>
 
         {/* TikFinity connect */}
         <button

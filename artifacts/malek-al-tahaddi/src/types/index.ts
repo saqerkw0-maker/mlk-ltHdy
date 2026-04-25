@@ -44,6 +44,21 @@ export interface GameSettings {
   gameMode: 'teams' | 'followers';
 }
 
+export interface CompetitionRecord {
+  id: string;
+  date: number;
+  gameMode: 'teams' | 'followers';
+  competitionName: string;
+  team1Name: string;
+  team2Name: string;
+  team1Score: number;
+  team2Score: number;
+  topPlayers: Array<{ name: string; score: number; team?: 1 | 2 }>;
+  winner: string;
+  questionsPlayed: number;
+  totalQuestions: number;
+}
+
 export type GameScreen =
   | 'home'
   | 'settings'
@@ -53,7 +68,8 @@ export type GameScreen =
   | 'manage-questions'
   | 'final'
   | 'tiktok-guide'
-  | 'tikfinity-connect';
+  | 'tikfinity-connect'
+  | 'history';
 
 export interface GameState {
   screen: GameScreen;
