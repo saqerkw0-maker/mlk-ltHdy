@@ -222,7 +222,7 @@ export function ManageQuestionsScreen({
   if (view === 'bank-list') {
     return (
       <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">
-        <div className="w-full max-w-md mx-auto flex flex-col gap-4">
+        <div className="w-full max-w-3xl mx-auto flex flex-col gap-4">
 
           <div className="flex items-center gap-3 pt-4 pb-2">
             <button onClick={onBack} className="p-2 rounded-xl bg-card border border-border active:scale-95">
@@ -419,7 +419,7 @@ export function ManageQuestionsScreen({
 
   return (
     <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">
-      <div className="w-full max-w-md mx-auto flex flex-col gap-4">
+      <div className="w-full max-w-3xl mx-auto flex flex-col gap-4">
 
         <div className="flex items-center gap-3 pt-4 pb-2">
           <button onClick={() => { setView('bank-list'); setShowAddForm(false); setEditingId(null); }} className="p-2 rounded-xl bg-card border border-border active:scale-95">

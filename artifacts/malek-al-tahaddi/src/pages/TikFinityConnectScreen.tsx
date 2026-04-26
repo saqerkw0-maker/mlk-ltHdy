@@ -92,7 +92,7 @@ export function TikFinityConnectScreen({
 
   return (
     <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">
-      <div className="w-full max-w-md mx-auto flex flex-col gap-4">
+      <div className="w-full max-w-2xl mx-auto flex flex-col gap-4">
 
         {/* Header */}
         <div className="flex items-center gap-3 pt-4 pb-2">

@@ -34,6 +34,8 @@ export function TeamJoinScreen({ settings, players, onStart, onSimulateFake }: T
   return (
     <div className="min-h-screen bg-background flex flex-col items-center px-4 py-6 gap-5" dir="rtl">
 
+      <div className="w-full max-w-2xl flex flex-col items-center gap-5">
+
       {/* Header */}
       <div className="text-center">
         <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest mb-1">مرحلة الانضمام</p>
@@ -58,7 +60,7 @@ export function TeamJoinScreen({ settings, players, onStart, onSimulateFake }: T
       </div>
 
       {/* Instruction card */}
-      <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-2xl px-4 py-3 text-center w-full max-w-sm">
+      <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-2xl px-4 py-3 text-center w-full">
         <p className="text-yellow-200 font-black text-sm mb-2">
           اكتب اسم فريقك في التعليقات للانضمام
         </p>
@@ -77,7 +79,7 @@ export function TeamJoinScreen({ settings, players, onStart, onSimulateFake }: T
       </div>
 
       {/* Teams side by side */}
-      <div className="flex gap-3 w-full max-w-sm">
+      <div className="flex gap-3 w-full">
 
         {/* Team 1 */}
         <div className="flex-1 bg-blue-500/10 border border-blue-500/30 rounded-2xl p-3 flex flex-col gap-2 min-w-0">
@@ -134,7 +136,7 @@ export function TeamJoinScreen({ settings, players, onStart, onSimulateFake }: T
       </div>
 
       {/* Action buttons */}
-      <div className="flex flex-col gap-2 w-full max-w-sm">
+      <div className="flex flex-col gap-2 w-full">
         <button
           onClick={onStart}
           className="w-full py-4 rounded-2xl bg-gradient-to-r from-primary to-primary/80 text-white font-black text-lg flex items-center justify-center gap-2 active:scale-95 shadow-lg shadow-primary/30"
@@ -151,6 +153,8 @@ export function TeamJoinScreen({ settings, players, onStart, onSimulateFake }: T
             محاكاة انضمام
           </button>
         )}
+      </div>
+
       </div>
     </div>
   );

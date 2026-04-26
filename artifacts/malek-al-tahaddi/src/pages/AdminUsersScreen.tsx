@@ -61,7 +61,7 @@ export function AdminUsersScreen({ allUsers, onAddUser, onRemoveUser, onExportUs
 
   return (
     <div className="min-h-screen bg-electric flex flex-col">
-      <div className="w-full max-w-md mx-auto flex flex-col gap-4 p-4 pb-8">
+      <div className="w-full max-w-3xl mx-auto flex flex-col gap-4 p-4 pb-8">
 
         {/* Header */}
         <div className="flex items-center gap-3 pt-4 pb-2">

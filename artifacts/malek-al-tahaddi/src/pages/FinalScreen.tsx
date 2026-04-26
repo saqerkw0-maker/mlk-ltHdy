@@ -70,7 +70,7 @@ export function FinalScreen({ players, settings, groupTurnTeamWins, onRestart }:
         <div className="absolute bottom-0 right-0 w-60 h-60 rounded-full bg-blue-500/5 blur-3xl" />
       </div>
 
-      <div className="w-full max-w-md mx-auto flex flex-col gap-5 relative z-10">
+      <div className="w-full max-w-2xl mx-auto flex flex-col gap-5 relative z-10">
         {/* Header */}
         <div className="text-center pt-6 pb-2 flex flex-col items-center gap-3">
           {settings.logoVisible && settings.logoUrl ? (

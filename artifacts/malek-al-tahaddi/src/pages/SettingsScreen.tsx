@@ -162,7 +162,7 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
 
   return (
     <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">
-      <div className="w-full max-w-md mx-auto flex flex-col gap-5">
+      <div className="w-full max-w-3xl mx-auto flex flex-col gap-5">
         <div className="flex items-center gap-3 pt-4 pb-2">
           <button onClick={onBack} data-testid="button-back" className="p-2 rounded-xl bg-card border border-border active:scale-95 transition-transform">
             <ArrowRight className="w-5 h-5 text-white" />

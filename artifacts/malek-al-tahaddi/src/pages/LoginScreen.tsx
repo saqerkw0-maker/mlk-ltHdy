@@ -61,7 +61,7 @@ export function LoginScreen({ onLogin, onImportCode }: Props) {
         <div className="absolute bottom-1/3 left-1/4 w-48 h-48 bg-purple-600/10 rounded-full blur-3xl" />
       </div>
 
-      <div className={`w-full max-w-sm relative z-10 ${shake ? 'animate-[shake_0.5s_ease]' : ''}`}>
+      <div className={`w-full max-w-sm md:max-w-md relative z-10 ${shake ? 'animate-[shake_0.5s_ease]' : ''}`}>
 
         {/* Logo / Title */}
         <div className="text-center mb-8">

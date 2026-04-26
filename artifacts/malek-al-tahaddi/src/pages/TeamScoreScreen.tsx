@@ -292,7 +292,7 @@ export function TeamScoreScreen({ players, settings, questionIndex, totalQuestio
         <div className="absolute bottom-0 right-0 w-60 h-60 rounded-full bg-purple-500/5 blur-3xl" />
       </div>
 
-      <div className="w-full max-w-md mx-auto relative z-10 flex flex-col gap-4">
+      <div className="w-full max-w-2xl mx-auto relative z-10 flex flex-col gap-4">
 
         {/* Header */}
         <div className="text-center pt-3 pb-1">
