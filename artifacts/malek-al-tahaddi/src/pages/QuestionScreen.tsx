@@ -331,14 +331,12 @@ export function QuestionScreen({
               <button key={key} onClick={() => handleOptionClick(key)}
                 disabled={showResult && !isGroupTurn}
                 className={`w-full text-right ${getOptionStyle(key)}`}>
-                <div className="flex flex-col gap-1.5 h-full">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className={getLetterStyle(key)}>{key}</span>
-                    {showResult && <span className="text-muted-foreground text-xs font-bold flex-shrink-0">{answerCount[key]}</span>}
-                    {showResult && key === effectiveCorrect && <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
-                    {showResult && !isGroupTurn && key === localAnswered && key !== effectiveCorrect && <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
-                  </div>
-                  <span className="text-white font-bold text-sm leading-tight">{question.options[key]}</span>
+                <div className="flex items-center gap-2">
+                  <span className={getLetterStyle(key)}>{key}</span>
+                  <span className="flex-1 text-white font-bold text-sm leading-tight">{question.options[key]}</span>
+                  {showResult && key === effectiveCorrect && <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
+                  {showResult && !isGroupTurn && key === localAnswered && key !== effectiveCorrect && <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
+                  {showResult && <span className="text-muted-foreground text-xs font-bold flex-shrink-0">{answerCount[key]}</span>}
                 </div>
               </button>
             ))}
