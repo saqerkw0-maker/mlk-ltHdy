@@ -122,9 +122,9 @@ export function FinalScreen({ players, settings, groupTurnTeamWins, onRestart }:
                       {i + 1}
                     </span>
                     <span className={`flex-1 name-champ text-white ${leaderChampSize(p.name)}`}>{p.name}</span>
-                    <div className="text-center">
+                    <div className="flex items-baseline gap-1">
                       <p className="text-yellow-400 font-black text-xl">{p.score}</p>
-                      <p className="text-muted-foreground text-xs">نقطة</p>
+                      <p className="text-muted-foreground text-xs font-bold">نقطة</p>
                     </div>
                   </div>
                 ))}
@@ -150,10 +150,14 @@ export function FinalScreen({ players, settings, groupTurnTeamWins, onRestart }:
                   tied ? 'border-blue-500/40 bg-blue-600/10' :
                   'border-blue-600/20 bg-blue-600/5'
                 }`}>
-                  {t1Wins && <Crown className="w-6 h-6 text-yellow-400" />}
-                  <p className={`name-champ text-blue-100 text-center ${teamChampSize(settings.team1Name)}`}>{settings.team1Name}</p>
-                  <p className={`font-black text-5xl ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
-                  <p className="text-muted-foreground text-xs">{isGroupTurn ? 'سؤال' : `${t1Count} لاعب`}</p>
+                  <div className="flex items-center gap-1.5 justify-center w-full">
+                    {t1Wins && <Crown className="w-5 h-5 text-yellow-400 flex-shrink-0" />}
+                    <p className={`name-champ text-blue-100 text-center truncate ${teamChampSize(settings.team1Name)}`}>{settings.team1Name}</p>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <p className={`font-black text-5xl leading-none ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{t1Score}</p>
+                    <p className="text-muted-foreground text-sm font-bold">{isGroupTurn ? 'سؤال' : `${t1Count} لاعب`}</p>
+                  </div>
                 </div>
 
                 <div className="flex flex-col items-center justify-center px-1 gap-1">
@@ -167,10 +171,14 @@ export function FinalScreen({ players, settings, groupTurnTeamWins, onRestart }:
                   tied ? 'border-purple-500/40 bg-purple-600/10' :
                   'border-purple-600/20 bg-purple-600/5'
                 }`}>
-                  {t2Wins && <Crown className="w-6 h-6 text-yellow-400" />}
-                  <p className={`name-champ text-purple-100 text-center ${teamChampSize(settings.team2Name)}`}>{settings.team2Name}</p>
-                  <p className={`font-black text-5xl ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
-                  <p className="text-muted-foreground text-xs">{isGroupTurn ? 'سؤال' : `${t2Count} لاعب`}</p>
+                  <div className="flex items-center gap-1.5 justify-center w-full">
+                    {t2Wins && <Crown className="w-5 h-5 text-yellow-400 flex-shrink-0" />}
+                    <p className={`name-champ text-purple-100 text-center truncate ${teamChampSize(settings.team2Name)}`}>{settings.team2Name}</p>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <p className={`font-black text-5xl leading-none ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{t2Score}</p>
+                    <p className="text-muted-foreground text-sm font-bold">{isGroupTurn ? 'سؤال' : `${t2Count} لاعب`}</p>
+                  </div>
                 </div>
               </div>
 
@@ -202,9 +210,9 @@ export function FinalScreen({ players, settings, groupTurnTeamWins, onRestart }:
                     {winner.team === 1 ? settings.team1Name : settings.team2Name}
                   </p>
                 </div>
-                <div className="text-center">
+                <div className="flex items-baseline gap-1">
                   <p className="text-yellow-400 font-black text-3xl">{winner.score}</p>
-                  <p className="text-muted-foreground text-xs">نقطة</p>
+                  <p className="text-muted-foreground text-xs font-bold">نقطة</p>
                 </div>
               </div>
             )}
