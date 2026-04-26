@@ -236,7 +236,7 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
     activeQuestions,
     questions,
     questionBanks,
-    activeBankId,
+    activeBankIds,
     players,
     answers,
     questionStartTime,
@@ -264,8 +264,9 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
     addBank,
     renameBank,
     deleteBank,
+    deleteAllBanks,
     duplicateBank,
-    setActiveBank,
+    toggleActiveBank,
   } = useGame(currentUser.username);
 
   const tikfinity = useTikFinity(
@@ -361,15 +362,16 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
       <ManageQuestionsScreen
         questions={questions}
         questionBanks={questionBanks}
-        activeBankId={activeBankId}
+        activeBankIds={activeBankIds}
         onAdd={addQuestion}
         onUpdate={updateQuestion}
         onDelete={deleteQuestion}
         onAddBank={addBank}
         onRenameBank={renameBank}
         onDeleteBank={deleteBank}
+        onDeleteAllBanks={deleteAllBanks}
         onDuplicateBank={duplicateBank}
-        onSetActiveBank={setActiveBank}
+        onToggleActiveBank={toggleActiveBank}
         onBack={() => setScreen('home')}
       />
     );

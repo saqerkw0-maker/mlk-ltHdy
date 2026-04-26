@@ -2,22 +2,23 @@ import { useState, useRef } from 'react';
 import {
   ArrowRight, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp,
   ImageIcon, Link, CheckCircle, BookOpen, Star, Copy, Pencil,
-  List, ChevronRight, AlertTriangle
+  List, ChevronRight, AlertTriangle, ToggleLeft, ToggleRight
 } from 'lucide-react';
 import type { Question, QuestionBank } from '../types';
 
 interface Props {
   questions: Question[];
   questionBanks: QuestionBank[];
-  activeBankId: string;
+  activeBankIds: string[];
   onAdd: (q: Omit<Question, 'id'>, bankId?: string) => void;
   onUpdate: (id: string, q: Partial<Question>, bankId?: string) => void;
   onDelete: (id: string, bankId?: string) => void;
   onAddBank: (name: string) => void;
   onRenameBank: (bankId: string, name: string) => void;
   onDeleteBank: (bankId: string) => void;
+  onDeleteAllBanks: () => void;
   onDuplicateBank: (bankId: string) => void;
-  onSetActiveBank: (bankId: string) => void;
+  onToggleActiveBank: (bankId: string) => void;
   onBack: () => void;
 }
 
@@ -33,13 +34,14 @@ const EMPTY_FORM: { text: string; options: Record<CorrectKey, string>; correct: 
 type View = 'bank-list' | 'bank-detail';
 
 export function ManageQuestionsScreen({
-  questions, questionBanks, activeBankId,
+  questions, questionBanks, activeBankIds,
   onAdd, onUpdate, onDelete,
-  onAddBank, onRenameBank, onDeleteBank, onDuplicateBank, onSetActiveBank,
+  onAddBank, onRenameBank, onDeleteBank, onDeleteAllBanks, onDuplicateBank, onToggleActiveBank,
   onBack
 }: Props) {
   const [view, setView] = useState<View>('bank-list');
-  const [selectedBankId, setSelectedBankId] = useState<string>(activeBankId);
+  const [selectedBankId, setSelectedBankId] = useState<string>(activeBankIds[0] ?? questionBanks[0]?.id ?? '');
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -133,6 +135,12 @@ export function ManageQuestionsScreen({
     }
   }
 
+  function handleDeleteAll() {
+    onDeleteAllBanks();
+    setConfirmDeleteAll(false);
+    setSelectedBankId('');
+  }
+
   function renderQuestionForm() { return (
     <div className="card-glow rounded-2xl p-4 flex flex-col gap-3 border-2 border-blue-500/30">
       <div>
@@ -222,8 +230,17 @@ export function ManageQuestionsScreen({
             </button>
             <div className="flex-1">
               <h2 className="text-xl font-black text-white">قوائم الأسئلة</h2>
-              <p className="text-muted-foreground text-xs font-bold">{questionBanks.length} قائمة</p>
+              <p className="text-muted-foreground text-xs font-bold">
+                {questionBanks.length} قائمة · {activeBankIds.length} نشطة
+              </p>
             </div>
+            <button
+              onClick={() => setConfirmDeleteAll(true)}
+              className="p-2 rounded-xl bg-red-600/15 border border-red-500/30 active:scale-95"
+              title="حذف جميع القوائم"
+            >
+              <Trash2 className="w-4 h-4 text-red-400" />
+            </button>
             <button
               onClick={() => setShowAddBank(true)}
               className="p-2 rounded-xl bg-blue-600/20 border border-blue-500/40 active:scale-95"
@@ -231,6 +248,27 @@ export function ManageQuestionsScreen({
               <Plus className="w-5 h-5 text-blue-300" />
             </button>
           </div>
+
+          {/* Confirm delete all */}
+          {confirmDeleteAll && (
+            <div className="card-glow rounded-2xl p-4 flex flex-col gap-3 border-2 border-red-500/40">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0" />
+                <p className="text-white font-black text-sm">حذف جميع القوائم؟</p>
+              </div>
+              <p className="text-muted-foreground text-xs font-bold leading-relaxed">
+                سيتم حذف جميع القوائم وأسئلتها نهائياً وإنشاء قائمة فارغة جديدة.
+              </p>
+              <div className="flex gap-2">
+                <button onClick={handleDeleteAll} className="flex-1 py-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 font-black flex items-center justify-center gap-2 active:scale-95">
+                  <Trash2 className="w-4 h-4" /> حذف الكل
+                </button>
+                <button onClick={() => setConfirmDeleteAll(false)} className="flex-1 py-3 rounded-xl bg-card border border-border text-muted-foreground font-black flex items-center justify-center gap-2 active:scale-95">
+                  <X className="w-4 h-4" /> إلغاء
+                </button>
+              </div>
+            </div>
+          )}
 
           {showAddBank && (
             <div className="card-glow rounded-2xl p-4 flex flex-col gap-3 border-2 border-blue-500/30">
@@ -297,19 +335,22 @@ export function ManageQuestionsScreen({
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <div className={`card-glow rounded-2xl border-2 overflow-hidden ${bank.id === activeBankId ? 'border-emerald-500/40' : 'border-border/30'}`}>
+                ) : (() => {
+                  const isActive = activeBankIds.includes(bank.id);
+                  const isOnlyActive = isActive && activeBankIds.length === 1;
+                  return (
+                  <div className={`card-glow rounded-2xl border-2 overflow-hidden ${isActive ? 'border-emerald-500/40' : 'border-border/30'}`}>
                     <button
                       onClick={() => openBank(bank.id)}
                       className="w-full p-4 flex items-center gap-3 text-right"
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${bank.id === activeBankId ? 'bg-emerald-500/20' : 'bg-blue-600/15'}`}>
-                        <BookOpen className={`w-5 h-5 ${bank.id === activeBankId ? 'text-emerald-400' : 'text-blue-400'}`} />
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${isActive ? 'bg-emerald-500/20' : 'bg-blue-600/15'}`}>
+                        <BookOpen className={`w-5 h-5 ${isActive ? 'text-emerald-400' : 'text-blue-400'}`} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-white font-black text-base truncate">{bank.name}</p>
-                          {bank.id === activeBankId && (
+                          {isActive && (
                             <span className="flex-shrink-0 flex items-center gap-1 text-xs font-black text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                               <Star className="w-2.5 h-2.5" /> نشطة
                             </span>
@@ -321,19 +362,28 @@ export function ManageQuestionsScreen({
                     </button>
 
                     <div className="border-t border-border/20 px-4 py-2.5 flex gap-2">
-                      {bank.id !== activeBankId && (
-                        <button
-                          onClick={() => onSetActiveBank(bank.id)}
-                          className="flex-1 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
-                        >
-                          <Star className="w-3 h-3" /> تعيين نشطة
-                        </button>
-                      )}
+                      {/* Toggle active */}
+                      <button
+                        onClick={() => { if (!isOnlyActive) onToggleActiveBank(bank.id); }}
+                        disabled={isOnlyActive}
+                        className={`flex-1 py-2 rounded-lg font-bold text-xs flex items-center justify-center gap-1 active:scale-95 transition-all disabled:opacity-50 ${
+                          isActive
+                            ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
+                            : 'bg-card border border-border text-muted-foreground hover:border-emerald-500/40 hover:text-emerald-400'
+                        }`}
+                        title={isOnlyActive ? 'لا يمكن إلغاء القائمة الوحيدة النشطة' : isActive ? 'إلغاء التفعيل' : 'تفعيل'}
+                      >
+                        {isActive
+                          ? <ToggleRight className="w-3.5 h-3.5" />
+                          : <ToggleLeft className="w-3.5 h-3.5" />
+                        }
+                        {isActive ? 'نشطة' : 'تفعيل'}
+                      </button>
                       <button
                         onClick={() => handleStartRename(bank)}
                         className="flex-1 py-2 rounded-lg bg-card border border-border text-muted-foreground font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
                       >
-                        <Pencil className="w-3 h-3" /> تعديل الاسم
+                        <Pencil className="w-3 h-3" /> تعديل
                       </button>
                       <button
                         onClick={() => onDuplicateBank(bank.id)}
@@ -349,7 +399,8 @@ export function ManageQuestionsScreen({
                       </button>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             ))}
           </div>
@@ -378,21 +429,31 @@ export function ManageQuestionsScreen({
             <h2 className="text-lg font-black text-white truncate">{selectedBank?.name ?? 'القائمة'}</h2>
             <div className="flex items-center gap-2">
               <p className="text-muted-foreground text-xs font-bold">{bankQuestions.length} سؤال</p>
-              {selectedBankId === activeBankId && (
+              {activeBankIds.includes(selectedBankId) && (
                 <span className="text-xs font-black text-emerald-400 flex items-center gap-0.5">
                   <Star className="w-2.5 h-2.5" /> نشطة للمسابقة
                 </span>
               )}
             </div>
           </div>
-          {selectedBankId !== activeBankId && (
-            <button
-              onClick={() => onSetActiveBank(selectedBankId)}
-              className="flex-shrink-0 py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-black text-xs flex items-center gap-1 active:scale-95"
-            >
-              <Star className="w-3 h-3" /> تعيين نشطة
-            </button>
-          )}
+          <button
+            onClick={() => {
+              const isActive = activeBankIds.includes(selectedBankId);
+              const isOnly = isActive && activeBankIds.length === 1;
+              if (!isOnly) onToggleActiveBank(selectedBankId);
+            }}
+            disabled={activeBankIds.includes(selectedBankId) && activeBankIds.length === 1}
+            className={`flex-shrink-0 py-2 px-3 rounded-xl font-black text-xs flex items-center gap-1 active:scale-95 disabled:opacity-50 transition-all ${
+              activeBankIds.includes(selectedBankId)
+                ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300'
+                : 'bg-card border border-border text-muted-foreground hover:border-emerald-500/40 hover:text-emerald-400'
+            }`}
+          >
+            {activeBankIds.includes(selectedBankId)
+              ? <><ToggleRight className="w-3.5 h-3.5" /> نشطة</>
+              : <><ToggleLeft className="w-3.5 h-3.5" /> تفعيل</>
+            }
+          </button>
         </div>
 
         {!showAddForm && !editingId && (
