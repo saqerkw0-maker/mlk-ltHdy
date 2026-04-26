@@ -176,7 +176,7 @@ export function useGame(username: string) {
       createdAt: Date.now(),
     };
     setBanks(prev => [...prev, newBank]);
-    setActiveBankIdState(newBank.id);
+    setActiveBankIdsState(prev => [...prev, newBank.id]);
     return newBank.id;
   }, []);
 
