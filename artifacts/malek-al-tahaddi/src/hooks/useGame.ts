@@ -99,6 +99,32 @@ function saveToLS(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
 
+async function fetchSettingsFromServer(username: string): Promise<GameSettings | null> {
+  try {
+    const res = await fetch(`/api/settings/${encodeURIComponent(username.toLowerCase())}`);
+    if (!res.ok) return null;
+    const data = await res.json() as { settings: GameSettings };
+    if (data?.settings && typeof data.settings === 'object') {
+      return { ...DEFAULT_SETTINGS, ...data.settings };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function pushSettingsToServer(username: string, settings: GameSettings): Promise<void> {
+  try {
+    await fetch(`/api/settings/${encodeURIComponent(username.toLowerCase())}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings }),
+    });
+  } catch {
+    // silently ignore — localStorage is the fallback
+  }
+}
+
 export function useGame(username: string) {
   const LS_SETTINGS_KEY = `mtc-settings-v1:${username}`;
   const LS_BANKS_KEY = `mtc-banks-v1:${username}`;
@@ -149,6 +175,26 @@ export function useGame(username: string) {
   useEffect(() => {
     try { localStorage.setItem(LS_ACTIVE_BANKS_KEY, JSON.stringify(activeBankIds)); } catch {}
   }, [activeBankIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On mount (login): pull settings from server — server wins over localStorage
+  useEffect(() => {
+    fetchSettingsFromServer(username).then(serverSettings => {
+      if (serverSettings) {
+        setSettingsState(serverSettings);
+        saveToLS(LS_SETTINGS_KEY, serverSettings);
+      }
+    });
+  }, [username]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Debounced push to server whenever settings change (500ms delay)
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      pushSettingsToServer(username, settings);
+    }, 500);
+    return () => { if (syncTimerRef.current) clearTimeout(syncTimerRef.current); };
+  }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setSettings = useCallback((s: GameSettings) => {
     setSettingsState(s);
