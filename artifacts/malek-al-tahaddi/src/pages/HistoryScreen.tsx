@@ -50,19 +50,29 @@ function RecordCard({ record }: { record: CompetitionRecord }) {
       {/* Scores / Winner */}
       {isTeams ? (
         <div className="flex items-center gap-2 bg-background rounded-xl p-3">
-          <div className={`flex-1 text-center rounded-lg p-2 ${t1Wins ? 'bg-yellow-400/10' : 'bg-card'}`}>
-            {t1Wins && <Crown className="w-3.5 h-3.5 text-yellow-400 mx-auto mb-0.5" />}
-            <p className="text-blue-200 font-bold text-xs truncate">{record.team1Name}</p>
-            <p className={`font-black text-2xl ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{record.team1Score}</p>
+          <div className={`flex-1 text-center rounded-lg p-2 flex flex-col items-center gap-1 ${t1Wins ? 'bg-yellow-400/10' : 'bg-card'}`}>
+            <div className="flex items-center justify-center gap-1 w-full">
+              {t1Wins && <Crown className="w-3.5 h-3.5 text-yellow-400 flex-shrink-0" />}
+              <p className="text-blue-200 font-bold text-xs truncate">{record.team1Name}</p>
+            </div>
+            <div className="flex items-baseline gap-1">
+              <p className={`font-black text-2xl leading-none ${t1Wins ? 'text-yellow-300' : 'text-white'}`}>{record.team1Score}</p>
+              <p className="text-muted-foreground text-xs font-bold">{isGroupTurn ? 'سؤال' : 'نقطة'}</p>
+            </div>
           </div>
           <div className="text-center px-1">
             <p className="text-muted-foreground font-black text-sm">vs</p>
             {tied && <p className="text-yellow-300 text-xs font-black">تعادل</p>}
           </div>
-          <div className={`flex-1 text-center rounded-lg p-2 ${t2Wins ? 'bg-yellow-400/10' : 'bg-card'}`}>
-            {t2Wins && <Crown className="w-3.5 h-3.5 text-yellow-400 mx-auto mb-0.5" />}
-            <p className="text-purple-200 font-bold text-xs truncate">{record.team2Name}</p>
-            <p className={`font-black text-2xl ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{record.team2Score}</p>
+          <div className={`flex-1 text-center rounded-lg p-2 flex flex-col items-center gap-1 ${t2Wins ? 'bg-yellow-400/10' : 'bg-card'}`}>
+            <div className="flex items-center justify-center gap-1 w-full">
+              {t2Wins && <Crown className="w-3.5 h-3.5 text-yellow-400 flex-shrink-0" />}
+              <p className="text-purple-200 font-bold text-xs truncate">{record.team2Name}</p>
+            </div>
+            <div className="flex items-baseline gap-1">
+              <p className={`font-black text-2xl leading-none ${t2Wins ? 'text-yellow-300' : 'text-white'}`}>{record.team2Score}</p>
+              <p className="text-muted-foreground text-xs font-bold">{isGroupTurn ? 'سؤال' : 'نقطة'}</p>
+            </div>
           </div>
         </div>
       ) : (
@@ -73,7 +83,10 @@ function RecordCard({ record }: { record: CompetitionRecord }) {
             <p className="text-white font-black text-sm truncate">{record.winner}</p>
           </div>
           {record.topPlayers[0] && (
-            <p className="text-yellow-400 font-black text-xl">{record.topPlayers[0].score}</p>
+            <div className="flex items-baseline gap-1">
+              <p className="text-yellow-400 font-black text-xl leading-none">{record.topPlayers[0].score}</p>
+              <p className="text-muted-foreground text-xs font-bold">نقطة</p>
+            </div>
           )}
         </div>
       )}
