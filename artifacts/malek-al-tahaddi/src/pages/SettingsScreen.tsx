@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2 } from 'lucide-react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2, Copy, Download } from 'lucide-react';
 import type { GameSettings, SfxEvent } from '../types';
 import { announcePhrase } from '../utils/arabicSpeech';
 import type { VoiceStyle } from '../utils/arabicSpeech';
@@ -58,6 +58,9 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
   const [sfxOpen,        setSfxOpen]        = useState(false);
   const [voiceTestState, setVoiceTestState] = useState<'idle' | 'speaking' | 'ok' | 'err'>('idle');
   const [voiceTestError, setVoiceTestError] = useState('');
+  const [exportCopied,   setExportCopied]   = useState(false);
+  const [importInput,    setImportInput]    = useState('');
+  const [importStatus,   setImportStatus]   = useState<'idle' | 'ok' | 'err'>('idle');
 
   function handleChange<K extends keyof GameSettings>(key: K, value: GameSettings[K]) {
     onSave({ ...settingsRef.current, [key]: value });
@@ -151,6 +154,29 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
     setUrlInput(val);
     if (!val.startsWith('data:')) {
       onSave({ ...settingsRef.current, logoUrl: val, logoVisible: val.trim().length > 0 });
+    }
+  }
+
+  function handleExportSettings() {
+    const exportData: Partial<GameSettings> = { ...settingsRef.current };
+    delete exportData.customSfx;
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(exportData))));
+    navigator.clipboard.writeText(code).catch(() => {});
+    setExportCopied(true);
+    setTimeout(() => setExportCopied(false), 3500);
+  }
+
+  function handleImportSettings() {
+    try {
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(importInput.trim()))));
+      if (typeof decoded !== 'object' || !decoded || Array.isArray(decoded)) throw new Error();
+      onSave({ ...settingsRef.current, ...decoded });
+      setImportStatus('ok');
+      setImportInput('');
+      setTimeout(() => setImportStatus('idle'), 3500);
+    } catch {
+      setImportStatus('err');
+      setTimeout(() => setImportStatus('idle'), 3500);
     }
   }
 
@@ -662,6 +688,69 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           className="hidden"
           onChange={handleSfxFile}
         />
+
+        {/* ── Transfer settings between devices ── */}
+        <div className="card-glow rounded-2xl overflow-hidden border border-emerald-500/20">
+          <div className="flex items-center gap-3 p-4">
+            <div className="w-10 h-10 rounded-xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+              <span className="text-xl">📲</span>
+            </div>
+            <div>
+              <p className="text-white font-black text-sm">نقل الإعدادات بين الأجهزة</p>
+              <p className="text-muted-foreground text-xs">انقل اللوقو وجميع الإعدادات لأي جهاز</p>
+            </div>
+          </div>
+
+          <div className="px-4 pb-4 flex flex-col gap-3 border-t border-border/40 pt-4">
+            {/* Export */}
+            <button
+              onClick={handleExportSettings}
+              className={`w-full py-3 rounded-xl border font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-2 ${
+                exportCopied
+                  ? 'bg-emerald-600/30 border-emerald-500/60 text-emerald-300'
+                  : 'bg-emerald-600/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-600/20'
+              }`}
+            >
+              {exportCopied ? (
+                <><CheckCircle className="w-4 h-4" />تم نسخ رمز الإعدادات!</>
+              ) : (
+                <><Copy className="w-4 h-4" />نسخ رمز الإعدادات</>
+              )}
+            </button>
+
+            {/* Import */}
+            <div className="flex flex-col gap-2">
+              <p className="text-muted-foreground text-xs font-bold">استيراد من جهاز آخر:</p>
+              <textarea
+                value={importInput}
+                onChange={e => { setImportInput(e.target.value); setImportStatus('idle'); }}
+                placeholder="الصق رمز الإعدادات هنا…"
+                rows={3}
+                className="w-full bg-card border border-border rounded-xl p-3 text-white text-xs font-mono resize-none focus:outline-none focus:border-blue-500/50 placeholder:text-muted-foreground/40"
+                dir="ltr"
+              />
+              <button
+                onClick={handleImportSettings}
+                disabled={!importInput.trim() || importStatus === 'ok'}
+                className={`w-full py-3 rounded-xl border font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-40 ${
+                  importStatus === 'ok'
+                    ? 'bg-emerald-600/30 border-emerald-500/60 text-emerald-300'
+                    : importStatus === 'err'
+                    ? 'bg-red-600/20 border-red-500/40 text-red-300'
+                    : 'bg-blue-600/15 border-blue-500/30 text-blue-300 hover:bg-blue-600/25'
+                }`}
+              >
+                {importStatus === 'ok' ? (
+                  <><CheckCircle className="w-4 h-4" />تم استيراد الإعدادات</>
+                ) : importStatus === 'err' ? (
+                  <>✗ رمز غير صحيح، تحقق منه</>
+                ) : (
+                  <><Download className="w-4 h-4" />استيراد الإعدادات</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
 
         <button
           onClick={onBack}
