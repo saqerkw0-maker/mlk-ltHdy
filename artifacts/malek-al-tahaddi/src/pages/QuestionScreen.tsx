@@ -189,21 +189,29 @@ export function QuestionScreen({
     </div>
   ) : (
     <div className="grid grid-cols-2 gap-2">
-      <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
+      <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-1 ${
         t1Score > t2Score ? 'border-blue-400 bg-blue-600/30 shadow-lg shadow-blue-500/20' : 'border-blue-500/40 bg-blue-600/15'
       }`}>
-        {t1Score > t2Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
-        <p className="text-blue-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team1Name}</p>
-        <p className="text-white font-black text-5xl leading-none">{t1Score}</p>
-        <p className="text-blue-300/60 text-xs font-bold">نقطة</p>
+        <div className="flex items-center gap-1 w-full justify-center">
+          {t1Score > t2Score && <span className="text-yellow-400 text-sm leading-none flex-shrink-0">👑</span>}
+          <p className="text-blue-100 font-black text-sm leading-tight truncate">{settings.team1Name}</p>
+        </div>
+        <div className="flex items-baseline gap-1">
+          <p className="text-white font-black text-4xl leading-none">{t1Score}</p>
+          <p className="text-blue-300/60 text-xs font-bold">نقطة</p>
+        </div>
       </div>
-      <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-0.5 ${
+      <div className={`rounded-2xl border-2 p-3 flex flex-col items-center gap-1 ${
         t2Score > t1Score ? 'border-purple-400 bg-purple-600/30 shadow-lg shadow-purple-500/20' : 'border-purple-500/40 bg-purple-600/15'
       }`}>
-        {t2Score > t1Score && <span className="text-yellow-400 text-base leading-none mb-0.5">👑</span>}
-        <p className="text-purple-100 font-black text-sm leading-tight text-center w-full truncate px-1">{settings.team2Name}</p>
-        <p className="text-white font-black text-5xl leading-none">{t2Score}</p>
-        <p className="text-purple-300/60 text-xs font-bold">نقطة</p>
+        <div className="flex items-center gap-1 w-full justify-center">
+          {t2Score > t1Score && <span className="text-yellow-400 text-sm leading-none flex-shrink-0">👑</span>}
+          <p className="text-purple-100 font-black text-sm leading-tight truncate">{settings.team2Name}</p>
+        </div>
+        <div className="flex items-baseline gap-1">
+          <p className="text-white font-black text-4xl leading-none">{t2Score}</p>
+          <p className="text-purple-300/60 text-xs font-bold">نقطة</p>
+        </div>
       </div>
     </div>
   );
