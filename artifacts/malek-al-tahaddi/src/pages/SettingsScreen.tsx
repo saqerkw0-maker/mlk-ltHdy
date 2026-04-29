@@ -184,7 +184,7 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
   const hasUploadedLogo = settings.logoUrl.startsWith('data:');
 
   const durationOptions = [10, 15, 20, 30, 45, 60];
-  const questionCountOptions = [5, 15, 20];
+  const questionCountOptions = [5, 10, 15, 20];
 
   return (
     <div className="min-h-screen bg-electric flex flex-col p-4 pb-10">

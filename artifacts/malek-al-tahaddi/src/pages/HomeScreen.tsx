@@ -1,4 +1,4 @@
-import { Trophy, Settings, Play, TrendingUp, Users, Wifi, Radio, CheckCircle, XCircle, Loader, History, Shield, LogOut } from 'lucide-react';
+import { Trophy, Settings, Play, TrendingUp, Users, Hash, Wifi, Radio, CheckCircle, XCircle, Loader, History, Shield, LogOut, AlertTriangle } from 'lucide-react';
 import type { GameSettings } from '../types';
 import type { TikFinityStatus } from '../hooks/useTikFinity';
 import type { AppUser } from '../hooks/useAuth';
@@ -123,17 +123,31 @@ export function HomeScreen({
 
             {/* Stats */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="card-glow rounded-xl p-3 text-center">
-                <TrendingUp className="w-5 h-5 text-blue-400 mx-auto mb-1" />
-                <p className="text-2xl font-black text-white">{totalQuestions}</p>
-                <p className="text-xs text-muted-foreground">سؤال متاح</p>
+              <div className={`rounded-xl p-3 text-center border ${totalQuestions === 0 ? 'bg-red-500/10 border-red-500/40' : 'card-glow border-transparent'}`}>
+                <TrendingUp className={`w-5 h-5 mx-auto mb-1 ${totalQuestions === 0 ? 'text-red-400' : 'text-blue-400'}`} />
+                <p className={`text-2xl font-black ${totalQuestions === 0 ? 'text-red-400' : 'text-white'}`}>{totalQuestions}</p>
+                <p className="text-xs text-muted-foreground">سؤال في القائمة</p>
               </div>
               <div className="card-glow rounded-xl p-3 text-center">
-                <Users className="w-5 h-5 text-yellow-400 mx-auto mb-1" />
+                <Hash className="w-5 h-5 text-yellow-400 mx-auto mb-1" />
                 <p className="text-2xl font-black text-white">{settings.totalQuestions}</p>
-                <p className="text-xs text-muted-foreground">عدد الأسئلة</p>
+                <p className="text-xs text-muted-foreground">أسئلة الجولة</p>
               </div>
             </div>
+
+            {/* Empty bank warning */}
+            {totalQuestions === 0 && (
+              <button
+                onClick={onManageQuestions}
+                className="w-full flex items-center gap-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-right active:scale-95 transition-all"
+              >
+                <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-red-300 font-black text-sm">القائمة فارغة!</p>
+                  <p className="text-red-400/70 text-xs font-bold">اضغط هنا لإضافة أسئلة قبل البدء</p>
+                </div>
+              </button>
+            )}
 
             {/* Start */}
             <button

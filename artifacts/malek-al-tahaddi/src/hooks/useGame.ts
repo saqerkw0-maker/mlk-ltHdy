@@ -15,7 +15,7 @@ function generateId() {
 
 const DEFAULT_SETTINGS: GameSettings = {
   questionDuration: 20,
-  totalQuestions: 15,
+  totalQuestions: 10,
   competitionName: 'ملك التحدي',
   soundEnabled: true,
   sfxEnabled: true,
