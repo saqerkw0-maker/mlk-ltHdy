@@ -19,7 +19,6 @@ run = "node server.js"
 
 [services.production]
 run = "node server.js"
-build = [ "pnpm", "--filter", "@workspace/webhook", "install", "--prod" ]
 
 [services.env]
 PORT = "18229"
