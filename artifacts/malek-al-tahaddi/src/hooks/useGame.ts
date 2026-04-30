@@ -346,7 +346,10 @@ export function useGame(username: string) {
   const joinTeam = useCallback((playerName: string, team: 1 | 2) => {
     const pid = playerName.toLowerCase().replace(/\s/g, '_');
     setPlayers(prev => {
-      if (prev.has(pid)) return prev;
+      if (prev.has(pid)) {
+        // Player already joined — ignore second join attempt (cannot switch teams)
+        return prev;
+      }
       const next = new Map(prev);
       next.set(pid, {
         id: pid,
@@ -355,6 +358,7 @@ export function useGame(username: string) {
         team,
       });
       teamCounterRef.current[team]++;
+      console.log(`انضم ${playerName} إلى الفريق ${team}`);
       return next;
     });
   }, []);
@@ -483,6 +487,10 @@ export function useGame(username: string) {
       const isCorrect = eligibleToScore && val.answer === correctAnswer;
       const isFastest = isCorrect && val.answeredAt === fastestCorrectTime;
 
+      if (isCorrect) {
+        console.log(`إجابة صحيحة من ${player.name}`);
+      }
+
       next.set(pid, {
         ...player,
         score: isCorrect ? player.score + 10 : player.score,
@@ -498,6 +506,14 @@ export function useGame(username: string) {
         next.set(pid, { ...player, isCorrect: false, isFastest: false });
       }
     });
+
+    // Log team scores after this question
+    let team1Score = 0, team2Score = 0;
+    next.forEach(p => {
+      if (p.team === 1) team1Score += p.score;
+      else if (p.team === 2) team2Score += p.score;
+    });
+    console.log(`نقاط الفريق الأول: ${team1Score} | نقاط الفريق الثاني: ${team2Score}`);
 
     return next;
   }
