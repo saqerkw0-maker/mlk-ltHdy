@@ -1,28 +1,47 @@
-# TikTok Live Game — Minimal Express Webhook Server
+# Workspace
 
 ## Overview
-A minimal Express.js webhook server for TikTok Live games via TikFinity.
-Listens for chat events, manages two teams, and tracks A/B/C/D quiz answers.
 
-## Structure
-- `server.js` — Express server with all routes and game logic
-- `index.html` — Simple live scoreboard UI (auto-refreshes every 2s)
-- `package.json` — Single dependency: `express`
+pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
-## Routes
-- `POST /api/webhook` — TikFinity sends chat comments here
-  - Accepts `uniqueId` or `user.uniqueId` for username
-  - Accepts `comment`, `commandParam`, or `text` for the chat content
-  - Normalizes Arabic numerals (٠–٩ → 0–9) and Arabic letters (أ ب ج د → A B C D)
-  - `1` / `2` → join team 1 / team 2
-  - `A` / `B` / `C` / `D` → submit answer (+10 pts if correct, only first answer counts)
-- `GET  /api/data` — Returns current state (players, team scores, current correct answer)
-- `POST /api/question` — Set the next question's correct answer (`{ "correctAnswer": "B" }`) and clear answered list
-- `GET  /api/reset` — Reset all players, scores, and answers
-- `GET  /` — Live scoreboard UI
+## Stack
 
-## Run
-- `node server.js` (workflow auto-starts on port 3000)
+- **Monorepo tool**: pnpm workspaces
+- **Node.js version**: 24
+- **Package manager**: pnpm
+- **TypeScript version**: 5.9
+- **API framework**: Express 5
+- **Database**: PostgreSQL + Drizzle ORM
+- **Validation**: Zod (`zod/v4`), `drizzle-zod`
+- **API codegen**: Orval (from OpenAPI spec)
+- **Build**: esbuild (CJS bundle)
 
-## TikFinity Setup
-Point TikFinity webhook to: `https://<your-deploy-domain>/api/webhook`
+## Key Commands
+
+- `pnpm run typecheck` — full typecheck across all packages
+- `pnpm run build` — typecheck + build all packages
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
+- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `pnpm --filter @workspace/api-server run dev` — run API server locally
+- `pnpm --filter @workspace/malek-al-tahaddi run dev` — run ملك التحدي frontend
+
+## Artifacts
+
+### ملك التحدي - TikTok Live (`artifacts/malek-al-tahaddi`)
+- **Type**: react-vite (frontend-only, no backend needed)
+- **Preview path**: `/`
+- **Description**: نظام اختبارات ومسابقات تفاعلية للبث المباشر على TikTok
+- **Language**: Arabic (RTL)
+- **Stack**: React + Vite + Tailwind CSS + Cairo font
+- **Features**:
+  - واجهة بداية داكنة بأزرق كهربائي وذهبي
+  - شاشة أسئلة مع مؤقت تنازلي وشريط تقدم
+  - نظام استقبال إجابات الجمهور (A/B/C/D) مع محاكاة محلية
+  - لوحة صدارة لأفضل 10 لاعبين
+  - إدارة الأسئلة (إضافة/تعديل/حذف)
+  - مؤثرات صوتية عبر Web Audio API
+  - جاهز للربط مع TikTok Live API أو TikFinity Webhook
+
+See `artifacts/malek-al-tahaddi/README.md` for full documentation.
+
+See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
