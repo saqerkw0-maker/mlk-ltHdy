@@ -20,35 +20,75 @@ let currentRoundId: string = randomUUID();
 
 const router: IRouter = Router();
 
+/** Convert Arabic-Indic digits (٠-٩) and letter forms (أ/ب/ج/د) to Latin equivalents. */
+function normalize(input: string): string {
+  return String(input)
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[إأآا]/g, "A")
+    .replace(/ب/g, "B")
+    .replace(/ج/g, "C")
+    .replace(/د/g, "D")
+    .toUpperCase()
+    .trim();
+}
+
+/** Detect what the viewer's comment means, if anything. */
+function classifyComment(rawText: string): { join?: 1 | 2; answer?: Answer } {
+  const raw = String(rawText).trim();
+  const norm = normalize(raw);
+
+  // Team join intent (digits OR Arabic phrases)
+  if (norm === "1" || /الفريق\s*ال(أو|او)ل/.test(raw) || /^ال(أو|او)ل$/.test(raw)) {
+    return { join: 1 };
+  }
+  if (norm === "2" || /الفريق\s*الثاني/.test(raw) || /^الثاني$/.test(raw)) {
+    return { join: 2 };
+  }
+
+  // Answer letter (exact single-letter match after normalization)
+  if (norm === "A" || norm === "B" || norm === "C" || norm === "D") {
+    return { answer: norm as Answer };
+  }
+
+  return {};
+}
+
 // 🎯 Webhook من TikFinity
 router.post("/webhook", (req: Request, res: Response) => {
   console.log("🔥 Webhook وصل:", req.body);
 
   const body = req.body ?? {};
+
+  // TikFinity sends viewer identity under several possible keys depending on the
+  // trigger type. We deliberately avoid `tikfinityUsername` because that field
+  // contains the BROADCASTER's username, not the commenter's.
   const username: string =
-    body.uniqueId || body.user?.uniqueId || body.nickname || body.user?.nickname || "unknown";
+    body.uniqueId ||
+    body.user?.uniqueId ||
+    body.username ||
+    body.value1 ||
+    body.nickname ||
+    body.user?.nickname ||
+    "unknown";
 
+  // Comment / command text fallback chain (TikFinity uses any of these)
   const rawComment: string =
-    body.comment || body.commandParam || body.text || "";
+    body.comment ||
+    body.commandParams ||
+    body.commandParam ||
+    body.content ||
+    body.text ||
+    body.value2 ||
+    "";
 
-  // Clean comment: trim + uppercase + Arabic→Latin numerals + Arabic letters→A-D
-  const comment: string = String(rawComment)
-    .trim()
-    .toUpperCase()
-    .replace(/[٠]/g, "0")
-    .replace(/[١]/g, "1")
-    .replace(/[٢]/g, "2")
-    .replace(/[٣]/g, "3")
-    .replace(/[٤]/g, "4")
-    .replace(/[٥]/g, "5")
-    .replace(/[٦]/g, "6")
-    .replace(/[٧]/g, "7")
-    .replace(/[٨]/g, "8")
-    .replace(/[٩]/g, "9")
-    .replace(/أ/g, "A")
-    .replace(/ب/g, "B")
-    .replace(/ج/g, "C")
-    .replace(/د/g, "D");
+  const intent = classifyComment(rawComment);
+
+  if (!intent.join && !intent.answer) {
+    // Not a game-related comment — ignore (chat noise)
+    res.sendStatus(200);
+    return;
+  }
 
   if (!players[username]) {
     players[username] = {
@@ -61,19 +101,17 @@ router.post("/webhook", (req: Request, res: Response) => {
   }
 
   // 🟢 دخول الفرق
-  if (comment === "1" && !players[username].team) {
+  if (intent.join === 1 && !players[username].team) {
     players[username].team = "team1";
     console.log(`👤 ${username} دخل الفريق الأول`);
   }
-
-  if (comment === "2" && !players[username].team) {
+  if (intent.join === 2 && !players[username].team) {
     players[username].team = "team2";
     console.log(`👤 ${username} دخل الفريق الثاني`);
   }
 
-  // 🟡 الإجابات — only update lastAnswer/timestamp on the FIRST answer per question
-  // (duplicates are ignored before any state change, so the frontend won't re-fire)
-  if (["A", "B", "C", "D"].includes(comment)) {
+  // 🟡 الإجابات
+  if (intent.answer) {
     if (answeredUsers.has(username)) {
       console.log("⚠️ حاول يجاوب مرتين:", username);
       res.sendStatus(200);
@@ -81,7 +119,7 @@ router.post("/webhook", (req: Request, res: Response) => {
     }
 
     answeredUsers.add(username);
-    const answer = comment as Answer;
+    const answer = intent.answer;
     players[username].lastAnswer = answer;
     players[username].answeredAt = Date.now();
     players[username].answerRoundId = currentRoundId;

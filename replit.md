@@ -45,7 +45,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ## Webhook ↔ Game Bridge
 
 `artifacts/api-server` exposes:
-- `POST /api/webhook` — TikFinity-style payload `{uniqueId, comment}`. Comment "1"/"2" (or Arabic ١/٢) joins teams; "A"-"D" (or Arabic أ/ب/ج/د) records an answer with a timestamp.
+- `POST /api/webhook` — TikFinity-style payload. Reads username from any of `uniqueId | username | value1 | nickname | user.uniqueId | user.nickname` (skips `tikfinityUsername` which is the broadcaster). Reads comment from any of `comment | commandParams | commandParam | content | text | value2`. Recognizes joins as `1`/`2`/`١`/`٢` or Arabic phrases "الفريق الأول"/"الفريق الثاني" (and `الأول`/`الثاني` alone); answers as `A`/`B`/`C`/`D` (Latin or Arabic letter forms). Anything else is ignored (chat noise).
 - `GET /api/data` — current state `{players, teamScores, correctAnswer, answeredCount}`. Each player includes `lastAnswer` and `answeredAt` so the UI can detect new answer events.
 - `POST /api/reset` (also GET) — clears in-memory state.
 - `POST /api/webhook/question` — sets `correctAnswer` and clears the per-question `answeredUsers` set + every player's `lastAnswer`.
