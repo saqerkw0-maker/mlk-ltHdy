@@ -12,11 +12,9 @@ app.post("/api/webhook", (req, res) => {
   const body = req.body || {};
   console.log("🔥 Webhook:", body);
 
-  const username =
-    (body.user && body.user.uniqueId) || body.uniqueId || "unknown";
-
-  const rawComment = body.comment || body.commandParam || body.text || "";
-  const comment = String(rawComment).trim().toLowerCase();
+  const username = (body.user && body.user.uniqueId) || "unknown";
+  const rawComment = body.comment || body.text || "";
+  const comment = String(rawComment).trim().toUpperCase();
 
   if (!players[username]) {
     players[username] = { score: 0, team: null };
@@ -28,15 +26,14 @@ app.post("/api/webhook", (req, res) => {
   } else if (comment === "2") {
     players[username].team = "team2";
     console.log(`👤 ${username} → team2`);
-  } else if (comment === "a") {
-    const team = players[username].team;
-    if (team) {
-      players[username].score += 10;
-      teamScores[team] += 10;
-      console.log(`✅ +10 → ${username} (${team})`);
-    } else {
-      console.log(`⚠️ ${username} answered but no team`);
-    }
+  } else if (comment === "A") {
+    teamScores.team1 += 10;
+    players[username].score += 10;
+    console.log(`✅ A → +10 team1 (by ${username})`);
+  } else if (comment === "B") {
+    teamScores.team2 += 10;
+    players[username].score += 10;
+    console.log(`✅ B → +10 team2 (by ${username})`);
   }
 
   res.sendStatus(200);
@@ -44,22 +41,6 @@ app.post("/api/webhook", (req, res) => {
 
 app.get("/api/data", (_req, res) => {
   res.json({ players, teamScores });
-});
-
-app.get("/api/reset", (_req, res) => {
-  players = {};
-  teamScores = { team1: 0, team2: 0 };
-  console.log("🔄 Reset");
-  res.send("Game reset");
-});
-
-app.get("/", (_req, res) => {
-  res.type("text/plain").send(
-    "TikTok Live Webhook Server\n\n" +
-    "POST /api/webhook  - receive TikFinity events\n" +
-    "GET  /api/data     - view players & team scores\n" +
-    "GET  /api/reset    - reset the game"
-  );
 });
 
 const PORT = process.env.PORT || 3000;
