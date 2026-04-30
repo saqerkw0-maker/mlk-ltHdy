@@ -6,6 +6,7 @@ import type { AppUser } from './hooks/useAuth';
 import { setupAudioUnlock } from './utils/audioUnlock';
 import { useTikFinity } from './hooks/useTikFinity';
 import { LoginScreen } from './pages/LoginScreen';
+import { TikFinityDebugBox } from './components/TikFinityDebugBox';
 import { AdminUsersScreen } from './pages/AdminUsersScreen';
 import { HomeScreen } from './pages/HomeScreen';
 import { SettingsScreen } from './pages/SettingsScreen';
@@ -495,19 +496,27 @@ export default function App() {
   const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, exportUserCode, importUsersCode } = useAuth();
 
   if (!currentUser) {
-    return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
+    return (
+      <>
+        <LoginScreen onLogin={login} onImportCode={importUsersCode} />
+        <TikFinityDebugBox />
+      </>
+    );
   }
 
   return (
-    <GameApp
-      key={currentUser.username}
-      currentUser={currentUser}
-      onLogout={logout}
-      addUser={addUser}
-      removeUser={removeUser}
-      allUsers={allUsers}
-      exportUsersCode={exportUsersCode}
-      exportUserCode={exportUserCode}
-    />
+    <>
+      <GameApp
+        key={currentUser.username}
+        currentUser={currentUser}
+        onLogout={logout}
+        addUser={addUser}
+        removeUser={removeUser}
+        allUsers={allUsers}
+        exportUsersCode={exportUsersCode}
+        exportUserCode={exportUserCode}
+      />
+      <TikFinityDebugBox />
+    </>
   );
 }
