@@ -1,0 +1,25 @@
+kind = "web"
+previewPath = "/"
+title = "TikTok Webhook Server"
+version = "1.0.0"
+id = "artifacts/webhook"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18229
+
+[services.development]
+run = "node server.js"
+
+[services.production]
+run = "node server.js"
+build = [ "pnpm", "--filter", "@workspace/webhook", "install", "--prod" ]
+
+[services.env]
+PORT = "18229"

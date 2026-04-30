@@ -1,9 +1,9 @@
 {
-  "name": "tiktok-live-game",
+  "name": "@workspace/webhook",
   "version": "1.0.0",
-  "description": "TikTok Live game with TikFinity webhook",
-  "main": "server.js",
+  "private": true,
   "scripts": {
+    "dev": "node server.js",
     "start": "node server.js"
   },
   "dependencies": {

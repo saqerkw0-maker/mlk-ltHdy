@@ -53,6 +53,15 @@ app.get("/api/reset", (_req, res) => {
   res.send("Game reset");
 });
 
+app.get("/", (_req, res) => {
+  res.type("text/plain").send(
+    "TikTok Live Webhook Server\n\n" +
+    "POST /api/webhook  - receive TikFinity events\n" +
+    "GET  /api/data     - view players & team scores\n" +
+    "GET  /api/reset    - reset the game"
+  );
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`🚀 Server running on port ${PORT}`);
