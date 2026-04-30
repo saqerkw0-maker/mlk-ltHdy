@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "CqgjzJGji50oB0nS3b6rK"
+uri = "file://exports/malek-al-tahaddi-full-code.tar.gz"
+type = "unspecified"
+title = "ملك التحدي - الكود الكامل"
