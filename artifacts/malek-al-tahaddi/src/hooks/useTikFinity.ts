@@ -13,8 +13,10 @@ export function useTikFinity(
   const LS_ENABLED_KEY = `mtc-tikfinity-enabled:${username}`;
   const LS_WEBHOOK_KEY = `mtc-tikfinity-webhook:${username}`;
 
+  const DEFAULT_WS_URL = 'wss://api.tikfinity.zerody.one/ws';
+
   const [status, setStatus] = useState<TikFinityStatus>('disconnected');
-  const [wsUrl, setWsUrlState] = useState<string>(() => localStorage.getItem(LS_URL_KEY) ?? '');
+  const [wsUrl, setWsUrlState] = useState<string>(() => localStorage.getItem(LS_URL_KEY) ?? DEFAULT_WS_URL);
   const [webhookUrl, setWebhookUrlState] = useState<string>(() => localStorage.getItem(LS_WEBHOOK_KEY) ?? '');
   const [enabled, setEnabled] = useState<boolean>(() => localStorage.getItem(LS_ENABLED_KEY) === 'true');
   const [lastMessage, setLastMessage] = useState<string>('');
@@ -76,6 +78,12 @@ export function useTikFinity(
 
           const data = JSON.parse(raw);
 
+          // Filter: only handle TikTok comments (ignore gifts, likes, follows, etc.)
+          const eventType: string = (data?.event ?? data?.type ?? data?.data?.event ?? '').toString().toLowerCase();
+          if (eventType && eventType !== 'comment' && eventType !== 'chat') {
+            return;
+          }
+
           const comment: string = (
             data?.data?.comment ??
             data?.data?.message ??
@@ -94,6 +102,11 @@ export function useTikFinity(
             data?.username ??
             'مشارك'
           ).toString();
+
+          // Debug log for received TikTok comments
+          if (comment) {
+            console.log('[TikFinity] comment received:', { username: nickname, comment });
+          }
 
           // Try to parse team + answer together, e.g. "1 A", "2B", "١ ب"
           // Arabic letter equivalents: أ=A, ب=B, ج=C, د=D

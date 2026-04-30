@@ -485,7 +485,7 @@ export function useGame(username: string) {
 
       next.set(pid, {
         ...player,
-        score: isCorrect ? player.score + 1 : player.score,
+        score: isCorrect ? player.score + 10 : player.score,
         isCorrect,
         isFastest,
         streak: isCorrect ? (player.streak ?? 0) + 1 : 0,
