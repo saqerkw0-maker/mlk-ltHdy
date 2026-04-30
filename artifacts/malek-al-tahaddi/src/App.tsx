@@ -7,6 +7,7 @@ import { setupAudioUnlock } from './utils/audioUnlock';
 import { useTikFinity } from './hooks/useTikFinity';
 import { LoginScreen } from './pages/LoginScreen';
 import { TikFinityDebugBox } from './components/TikFinityDebugBox';
+import { WebhookLivePanel } from './components/WebhookLivePanel';
 import { AdminUsersScreen } from './pages/AdminUsersScreen';
 import { HomeScreen } from './pages/HomeScreen';
 import { SettingsScreen } from './pages/SettingsScreen';
@@ -500,6 +501,7 @@ export default function App() {
       <>
         <LoginScreen onLogin={login} onImportCode={importUsersCode} />
         <TikFinityDebugBox />
+        <WebhookLivePanel />
       </>
     );
   }
@@ -517,6 +519,7 @@ export default function App() {
         exportUserCode={exportUserCode}
       />
       <TikFinityDebugBox />
+      <WebhookLivePanel />
     </>
   );
 }
