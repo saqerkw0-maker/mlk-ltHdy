@@ -1,0 +1,8 @@
+{
+  "name": "tiktok-webhook-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "pnpm --filter @workspace/webhook run start"
+  }
+}

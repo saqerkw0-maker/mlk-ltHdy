@@ -6,7 +6,9 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  artifacts/webhook:
     dependencies:
       express:
         specifier: ^4.21.2
