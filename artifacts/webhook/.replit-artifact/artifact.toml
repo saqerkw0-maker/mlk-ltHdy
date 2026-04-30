@@ -18,8 +18,5 @@ localPort = 18229
 run = "node server.js"
 
 [services.production]
-run = [ "node", "server.js" ]
+run = [ "sh", "-c", "cd artifacts/webhook && node server.js" ]
 build = [ "sh", "-c", "cd artifacts/webhook && npm install --omit=dev" ]
-
-[services.env]
-PORT = "18229"
