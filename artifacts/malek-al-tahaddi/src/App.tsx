@@ -5,6 +5,7 @@ import { useAuth } from './hooks/useAuth';
 import type { AppUser } from './hooks/useAuth';
 import { setupAudioUnlock } from './utils/audioUnlock';
 import { useTikFinity } from './hooks/useTikFinity';
+import { useWebhookSync, resetWebhookState, notifyWebhookNewQuestion } from './hooks/useWebhookSync';
 import { LoginScreen } from './pages/LoginScreen';
 import { TikFinityDebugBox } from './components/TikFinityDebugBox';
 import { WebhookLivePanel } from './components/WebhookLivePanel';
@@ -277,6 +278,45 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
     { team1: settings.team1Name, team2: settings.team2Name },
     currentUser.username,
   );
+
+  // Server-controlled round identifier. The bridge ignores any /api/data snapshot
+  // whose roundId doesn't match this value, preventing stale answers from leaking
+  // across question transitions.
+  const [webhookRoundId, setWebhookRoundId] = useState<string | null>(null);
+
+  // Bridge: forward webhook events (POST /api/webhook from TikFinity HTTP integration)
+  // into the game state. Only active during in-game screens.
+  useWebhookSync({
+    enabled: screen === 'team-join' || screen === 'question',
+    expectedRoundId: webhookRoundId,
+    onJoin: screen === 'team-join' ? joinTeam : undefined,
+    onAnswer: screen === 'question' ? submitAnswer : undefined,
+  });
+
+  // When entering team-join (game start), clear any leftover API state and
+  // capture the new roundId before allowing the bridge to forward events.
+  useEffect(() => {
+    if (screen !== 'team-join' || currentQuestionIndex !== 0) return undefined;
+    let cancelled = false;
+    setWebhookRoundId(null); // pause forwarding until reset completes
+    resetWebhookState().then(id => {
+      if (!cancelled && id) setWebhookRoundId(id);
+    });
+    return () => { cancelled = true; };
+  }, [screen, currentQuestionIndex]);
+
+  // On each new question, tell the API the correct letter and capture the new roundId.
+  useEffect(() => {
+    if (screen !== 'question') return undefined;
+    const q = activeQuestions[currentQuestionIndex];
+    if (!q?.correct) return undefined;
+    let cancelled = false;
+    setWebhookRoundId(null); // pause forwarding until notify completes
+    notifyWebhookNewQuestion(q.correct).then(id => {
+      if (!cancelled && id) setWebhookRoundId(id);
+    });
+    return () => { cancelled = true; };
+  }, [screen, currentQuestionIndex, activeQuestions]);
 
   useEffect(() => setupAudioUnlock(), []);
 
