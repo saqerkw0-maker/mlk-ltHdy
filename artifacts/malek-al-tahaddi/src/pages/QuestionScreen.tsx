@@ -52,7 +52,12 @@ export function QuestionScreen({
   const isLast = questionIndex + 1 >= totalQuestions;
   const isFollowers = settings.gameMode === 'followers';
 
-  const effectiveCorrect = (isGroupTurn && manualCorrectAnswer) ? manualCorrectAnswer : question.correct;
+  // The actual correct answer is ALWAYS question.correct.
+  // In group-turn mode, `manualCorrectAnswer` is the TEAM'S selection
+  // (what the host tapped on their behalf), which may be wrong.
+  const effectiveCorrect = question.correct;
+  const teamSelection = isGroupTurn ? (manualCorrectAnswer as 'A' | 'B' | 'C' | 'D' | null) : null;
+  const teamWasCorrect = teamSelection !== null && teamSelection === question.correct;
 
   useEffect(() => {
     setTimeLeft(settings.questionDuration);
@@ -146,6 +151,8 @@ export function QuestionScreen({
       if (key === effectiveCorrect) return 'border-2 border-emerald-400 bg-emerald-500/15 rounded-xl p-3';
       if (!isGroupTurn && key === localAnswered && key !== effectiveCorrect)
         return 'border-2 border-red-500 bg-red-500/10 rounded-xl p-3 opacity-80';
+      if (isGroupTurn && key === teamSelection && key !== effectiveCorrect)
+        return 'border-2 border-red-500 bg-red-500/10 rounded-xl p-3 opacity-80';
       return 'border-2 border-border/20 bg-card/20 rounded-xl p-3 opacity-35';
     }
     if (isGroupTurn) {
@@ -158,6 +165,8 @@ export function QuestionScreen({
     if (showResult && key === effectiveCorrect)
       return 'w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm bg-emerald-500 text-white';
     if (!isGroupTurn && showResult && key === localAnswered && key !== effectiveCorrect)
+      return 'w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm bg-red-500 text-white';
+    if (isGroupTurn && showResult && key === teamSelection && key !== effectiveCorrect)
       return 'w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm bg-red-500 text-white';
     return `w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg font-black text-sm ${OPTION_COLORS[key].letter}`;
   }
@@ -322,13 +331,27 @@ export function QuestionScreen({
           )}
 
           {/* Group-turn result banner */}
-          {showResult && isGroupTurn && manualCorrectAnswer && (
-            <div className="rounded-2xl p-4 flex items-center gap-3 border-2 bg-emerald-500/15 border-emerald-500/50">
-              <CheckCircle className="w-7 h-7 text-emerald-400 flex-shrink-0" />
+          {showResult && isGroupTurn && teamSelection && (
+            <div className={`rounded-2xl p-4 flex items-center gap-3 border-2 ${
+              teamWasCorrect ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-red-500/15 border-red-500/50'
+            }`}>
+              {teamWasCorrect
+                ? <CheckCircle className="w-7 h-7 text-emerald-400 flex-shrink-0" />
+                : <XCircle className="w-7 h-7 text-red-400 flex-shrink-0" />
+              }
               <div className="flex-1 min-w-0">
-                <p className="text-emerald-300 font-black text-base">
-                  الإجابة الصحيحة: <span className="text-white">{manualCorrectAnswer} — {question.options[manualCorrectAnswer as 'A' | 'B' | 'C' | 'D']}</span>
-                </p>
+                {teamWasCorrect ? (
+                  <p className="text-emerald-300 font-black text-base">
+                    إجابة صحيحة! +1 لـ <span className="text-white">{turnTeamName}</span>
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-red-300 font-black text-base">إجابة خاطئة!</p>
+                    <p className="text-white text-sm font-bold mt-0.5">
+                      الصواب: <span className="text-emerald-300">{question.correct} — {question.options[question.correct]}</span>
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -344,6 +367,7 @@ export function QuestionScreen({
                   <span className="flex-1 text-white font-bold text-sm leading-tight">{question.options[key]}</span>
                   {showResult && key === effectiveCorrect && <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
                   {showResult && !isGroupTurn && key === localAnswered && key !== effectiveCorrect && <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
+                  {showResult && isGroupTurn && key === teamSelection && key !== effectiveCorrect && <XCircle className="w-4 h-4 text-red-400 flex-shrink-0" />}
                   {showResult && <span className="text-muted-foreground text-xs font-bold flex-shrink-0">{answerCount[key]}</span>}
                 </div>
               </button>

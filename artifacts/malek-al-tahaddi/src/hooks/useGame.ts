@@ -459,10 +459,9 @@ export function useGame(username: string) {
     answersSnap: Map<string, { answer: string; answeredAt: number }>,
     prevPlayers: Map<string, Player>,
     activeTeamFilter?: 1 | 2,   // group-turn mode: only this team's answers score
-    correctAnswerOverride?: string
   ) {
     const next = new Map(prevPlayers);
-    const correctAnswer = correctAnswerOverride ?? currentQ.correct;
+    const correctAnswer = currentQ.correct;
     let fastestCorrectTime = Infinity;
 
     // Find fastest CORRECT answer time — only within the eligible players
@@ -540,22 +539,30 @@ export function useGame(username: string) {
     const isGroupTurnMode = settingsRef.current.gameMode === 'group-turn';
     const activeTurnTeamNow: 1 | 2 = idx % 2 === 0 ? 1 : 2;
 
+    // `manualCorrectAnswer` records the TEAM'S choice (what the host tapped),
+    // not the actual correct answer. The UI compares it against currentQ.correct.
     setManualCorrectAnswer(selectedAnswer);
     setShowingResult(true);
 
-    // Always recalculate individual player scores with admin-selected answer
-    scoresCalcIndexRef.current = idx;
-    const snap = new Map(answersRef.current);
-    const teamFilter = isGroupTurnMode ? activeTurnTeamNow : undefined;
-    setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter, selectedAnswer));
+    // Recalculate individual player scores against the REAL correct answer
+    // (guarded so a near-simultaneous timer-expiry + host tap can't double-score)
+    if (scoresCalcIndexRef.current !== idx) {
+      scoresCalcIndexRef.current = idx;
+      const snap = new Map(answersRef.current);
+      const teamFilter = isGroupTurnMode ? activeTurnTeamNow : undefined;
+      setPlayers(prev => calcScores(currentQ, snap, prev, teamFilter));
+    }
 
-    // In group-turn mode: award +1 directly to the active team (once per question)
+    // In group-turn mode: award +1 to the active team ONLY if their choice
+    // actually matches the question's correct answer.
     if (isGroupTurnMode && teamWinAwardedRef.current !== idx) {
       teamWinAwardedRef.current = idx;
-      setGroupTurnTeamWins(prev => ({
-        ...prev,
-        [activeTurnTeamNow]: prev[activeTurnTeamNow] + 1,
-      }));
+      if (selectedAnswer === currentQ.correct) {
+        setGroupTurnTeamWins(prev => ({
+          ...prev,
+          [activeTurnTeamNow]: prev[activeTurnTeamNow] + 1,
+        }));
+      }
     }
   }, []);
 
