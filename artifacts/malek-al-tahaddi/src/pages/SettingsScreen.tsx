@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2, Copy, Download, Radio } from 'lucide-react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2, Copy, Download, Radio, Webhook, Shuffle, Layers } from 'lucide-react';
 import type { GameSettings, SfxEvent } from '../types';
 import { announcePhrase } from '../utils/arabicSpeech';
 import type { VoiceStyle } from '../utils/arabicSpeech';
@@ -689,30 +689,119 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           onChange={handleSfxFile}
         />
 
-        {/* ── TikFinity debug panels visibility toggle ── */}
+        {/* ── Game flow options: shuffle + interleave banks ── */}
+        <div className="card-glow rounded-2xl overflow-hidden border border-amber-500/20">
+          <div className="flex items-center gap-3 p-4">
+            <div className="w-10 h-10 rounded-xl bg-amber-600/20 border border-amber-500/30 flex items-center justify-center flex-shrink-0">
+              <Shuffle className="w-5 h-5 text-amber-300" />
+            </div>
+            <div className="flex-1">
+              <p className="text-white font-black text-sm">خيارات ترتيب الأسئلة</p>
+              <p className="text-muted-foreground text-xs">تحكّم في ترتيب الأسئلة والإجابات ودمج القوائم</p>
+            </div>
+          </div>
+
+          <div className="px-4 pb-4 border-t border-border/40 pt-4 flex flex-col gap-3">
+            {/* Shuffle questions */}
+            <button
+              onClick={() => handleChange('shuffleQuestions', !(settings.shuffleQuestions ?? true))}
+              data-testid="button-toggle-shuffle-questions"
+              className={`w-full py-3 rounded-xl font-black text-sm flex items-center justify-between gap-3 px-4 transition-all duration-200 active:scale-95 ${
+                (settings.shuffleQuestions ?? true)
+                  ? 'bg-amber-600/15 border-2 border-amber-500/60 text-amber-200'
+                  : 'bg-background border border-border text-muted-foreground'
+              }`}
+            >
+              <span className="flex items-center gap-2"><Shuffle className="w-4 h-4" /> ترتيب الأسئلة عشوائي</span>
+              <span className="text-xs font-bold">{(settings.shuffleQuestions ?? true) ? 'مفعّل' : 'معطّل'}</span>
+            </button>
+
+            {/* Shuffle answers */}
+            <button
+              onClick={() => handleChange('shuffleAnswers', !(settings.shuffleAnswers ?? true))}
+              data-testid="button-toggle-shuffle-answers"
+              className={`w-full py-3 rounded-xl font-black text-sm flex items-center justify-between gap-3 px-4 transition-all duration-200 active:scale-95 ${
+                (settings.shuffleAnswers ?? true)
+                  ? 'bg-amber-600/15 border-2 border-amber-500/60 text-amber-200'
+                  : 'bg-background border border-border text-muted-foreground'
+              }`}
+            >
+              <span className="flex items-center gap-2"><Shuffle className="w-4 h-4" /> ترتيب خيارات الإجابة عشوائي</span>
+              <span className="text-xs font-bold">{(settings.shuffleAnswers ?? true) ? 'مفعّل' : 'معطّل'}</span>
+            </button>
+
+            {/* Interleave banks */}
+            <button
+              onClick={() => handleChange('interleaveBanks', !(settings.interleaveBanks ?? true))}
+              data-testid="button-toggle-interleave-banks"
+              className={`w-full py-3 rounded-xl font-black text-sm flex items-center justify-between gap-3 px-4 transition-all duration-200 active:scale-95 ${
+                (settings.interleaveBanks ?? true)
+                  ? 'bg-amber-600/15 border-2 border-amber-500/60 text-amber-200'
+                  : 'bg-background border border-border text-muted-foreground'
+              }`}
+            >
+              <span className="flex items-center gap-2"><Layers className="w-4 h-4" /> دمج القوائم بالتناوب</span>
+              <span className="text-xs font-bold">{(settings.interleaveBanks ?? true) ? 'مفعّل' : 'معطّل'}</span>
+            </button>
+
+            <p className="text-[11px] text-muted-foreground leading-relaxed px-1">
+              عند تفعيل خيار "دمج القوائم بالتناوب" مع وجود أكثر من قائمة نشطة، يتم سحب الأسئلة بالتناوب من كل قائمة حتى لا يظهر سؤالان من نفس الفئة متتابعَين.
+            </p>
+          </div>
+        </div>
+
+        {/* ── TikFinity box visibility toggle ── */}
         <div className="card-glow rounded-2xl overflow-hidden border border-purple-500/20">
           <div className="flex items-center gap-3 p-4">
             <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center flex-shrink-0">
               <Radio className="w-5 h-5 text-purple-300" />
             </div>
             <div className="flex-1">
-              <p className="text-white font-black text-sm">إظهار شاشات تتبع TikFinity</p>
-              <p className="text-muted-foreground text-xs">يعرض مربعات حالة الاتصال والإجابات الواردة على الشاشة</p>
+              <p className="text-white font-black text-sm">إظهار شاشة TikFinity</p>
+              <p className="text-muted-foreground text-xs">مربع حالة الاتصال بـ TikFinity (أسفل اليسار)</p>
             </div>
           </div>
 
           <div className="px-4 pb-4 border-t border-border/40 pt-4">
             <button
-              onClick={() => handleChange('showTikfinityDebug', !settings.showTikfinityDebug)}
-              data-testid="button-toggle-tikfinity-debug"
+              onClick={() => handleChange('showTikfinityBox', !settings.showTikfinityBox)}
+              data-testid="button-toggle-tikfinity-box"
               className={`w-full py-4 rounded-xl font-black text-lg flex items-center justify-center gap-3 transition-all duration-200 active:scale-95 ${
-                settings.showTikfinityDebug
+                settings.showTikfinityBox
                   ? 'bg-purple-600/20 border-2 border-purple-500 text-purple-200'
                   : 'bg-background border border-border text-muted-foreground'
               }`}
             >
               <Radio className="w-5 h-5" />
-              {settings.showTikfinityDebug ? 'الشاشات ظاهرة' : 'الشاشات مخفيّة'}
+              {settings.showTikfinityBox ? 'الشاشة ظاهرة' : 'الشاشة مخفيّة'}
+            </button>
+          </div>
+        </div>
+
+        {/* ── Webhook panel visibility toggle ── */}
+        <div className="card-glow rounded-2xl overflow-hidden border border-cyan-500/20">
+          <div className="flex items-center gap-3 p-4">
+            <div className="w-10 h-10 rounded-xl bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center flex-shrink-0">
+              <Webhook className="w-5 h-5 text-cyan-300" />
+            </div>
+            <div className="flex-1">
+              <p className="text-white font-black text-sm">إظهار شاشة Webhook</p>
+              <p className="text-muted-foreground text-xs">لوحة الرسائل الواردة من الـ Webhook (أسفل اليمين)</p>
+            </div>
+          </div>
+
+          <div className="px-4 pb-4 border-t border-border/40 pt-4">
+            <button
+              onClick={() => handleChange('showWebhookPanel', !settings.showWebhookPanel)}
+              data-testid="button-toggle-webhook-panel"
+              className={`w-full py-4 rounded-xl font-black text-lg flex items-center justify-center gap-3 transition-all duration-200 active:scale-95 ${
+                settings.showWebhookPanel
+                  ? 'bg-cyan-600/20 border-2 border-cyan-500 text-cyan-200'
+                  : 'bg-background border border-border text-muted-foreground'
+              }`}
+            >
+              <Webhook className="w-5 h-5" />
+              {settings.showWebhookPanel ? 'الشاشة ظاهرة' : 'الشاشة مخفيّة'}
             </button>
           </div>
         </div>

@@ -49,7 +49,11 @@ export interface GameSettings {
   logoVisible: boolean;
   tikfinityWsUrl: string;
   gameMode: 'teams' | 'followers' | 'group-turn';
-  showTikfinityDebug?: boolean;
+  showTikfinityBox?: boolean;
+  showWebhookPanel?: boolean;
+  shuffleQuestions?: boolean;
+  shuffleAnswers?: boolean;
+  interleaveBanks?: boolean;
 }
 
 export interface CompetitionRecord {

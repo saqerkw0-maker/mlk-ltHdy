@@ -58,9 +58,24 @@ The server tags each round with a `roundId` (UUID, regenerated on every `/api/re
 - Wired in `App.tsx` alongside `useTikFinity` (WebSocket); both can be active.
 - On game start the parent `await`s `/api/reset` and stores the returned `roundId`; on each new question it `await`s `/api/webhook/question` and stores the new `roundId`. Forwarding is paused (set `null`) during these transitions so stale snapshots can't leak across rounds.
 
-## TikFinity debug overlays visibility
+## TikFinity / Webhook debug overlays visibility
 
-`TikFinityDebugBox` (bottom-left WebSocket connection status) and `WebhookLivePanel` (bottom-right webhook activity) are hidden by default. They render only when `settings.showTikfinityDebug` is `true`, controlled by a toggle in `SettingsScreen` (data-testid `button-toggle-tikfinity-debug`). Visibility is bridged from `GameApp` (which owns `settings`) up to `App` via the `useShowTikfinityDebug(username)` hook in `App.tsx`, which reads `localStorage` key `mtc-settings-v1:<username>` and listens for both the `storage` event and the `mtc-settings-updated` window CustomEvent. `useGame` dispatches `mtc-settings-updated` from both `setSettings` and the server-hydration path so App stays in sync.
+Two independent settings control the floating debug panels (both default `false`):
+- `settings.showTikfinityBox` → `TikFinityDebugBox` (bottom-left WebSocket connection status)
+- `settings.showWebhookPanel` → `WebhookLivePanel` (bottom-right webhook activity)
+
+Each has its own toggle in `SettingsScreen` (data-testids `button-toggle-tikfinity-box` and `button-toggle-webhook-panel`). Visibility is bridged from `GameApp` (which owns `settings`) up to `App` via the `useDebugVisibility(username)` hook in `App.tsx`, which reads `localStorage` key `mtc-settings-v1:<username>` and listens for both the `storage` event and the `mtc-settings-updated` window CustomEvent. `useGame` dispatches `mtc-settings-updated` from both `setSettings` and the server-hydration path so App stays in sync.
+
+Backward-compat: the legacy single flag `showTikfinityDebug` is migrated by `migrateLegacyTikfinityFlag` (called inside both `loadPersistedSettings` and `fetchSettingsFromServer`) — its value is copied to both new flags when they are missing, then the legacy key is dropped.
+
+## Question shuffle and bank interleaving
+
+Three settings control the question pool composed by `startGame` in `useGame.ts` (all default `true`):
+- `settings.shuffleQuestions` — randomize the order of questions in the pool.
+- `settings.shuffleAnswers` — randomize the A/B/C/D positions of each question's options. Implemented by `shuffleQuestionOptions`, which shuffles by **original key** (not value) and remaps `correct` via the new index, so duplicate option texts can't drift the correct letter.
+- `settings.interleaveBanks` — when more than one bank is active, draw round-robin across banks (each bank shuffled internally first), preferring a different bank than the previous pick. This prevents adjacent same-category questions (e.g., two "capitals" questions back-to-back).
+
+Toggles in `SettingsScreen` use data-testids `button-toggle-shuffle-questions`, `button-toggle-shuffle-answers`, `button-toggle-interleave-banks`.
 
 ## Group-turn (دوري التناوب) reveal semantics
 

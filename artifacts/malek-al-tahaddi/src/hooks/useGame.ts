@@ -29,15 +29,56 @@ const DEFAULT_SETTINGS: GameSettings = {
   logoVisible: true,
   tikfinityWsUrl: '',
   gameMode: 'teams',
-  showTikfinityDebug: false,
+  showTikfinityBox: false,
+  showWebhookPanel: false,
+  shuffleQuestions: true,
+  shuffleAnswers: true,
+  interleaveBanks: true,
 };
 
 function loadPersistedSettings(key: string): GameSettings {
   try {
     const raw = localStorage.getItem(key);
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (raw) {
+      const parsed = migrateLegacyTikfinityFlag(JSON.parse(raw));
+      return { ...DEFAULT_SETTINGS, ...parsed };
+    }
   } catch {}
   return DEFAULT_SETTINGS;
+}
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function shuffleQuestionOptions(q: Question): Question {
+  const keys: Array<'A' | 'B' | 'C' | 'D'> = ['A', 'B', 'C', 'D'];
+  // Shuffle by original key (not value) so duplicate option texts can't drift the correct letter
+  const shuffledKeys = shuffleArray(keys);
+  const newOptions = {
+    A: q.options[shuffledKeys[0]],
+    B: q.options[shuffledKeys[1]],
+    C: q.options[shuffledKeys[2]],
+    D: q.options[shuffledKeys[3]],
+  };
+  const newCorrectIdx = shuffledKeys.indexOf(q.correct);
+  const newCorrect = keys[newCorrectIdx];
+  return { ...q, options: newOptions, correct: newCorrect };
+}
+
+function migrateLegacyTikfinityFlag(s: GameSettings | Partial<GameSettings> & { showTikfinityDebug?: boolean }): GameSettings | Partial<GameSettings> {
+  if (s && typeof s === 'object' && (s as { showTikfinityDebug?: boolean }).showTikfinityDebug !== undefined) {
+    const legacy = !!(s as { showTikfinityDebug?: boolean }).showTikfinityDebug;
+    if (s.showTikfinityBox === undefined) s.showTikfinityBox = legacy;
+    if (s.showWebhookPanel === undefined) s.showWebhookPanel = legacy;
+    delete (s as { showTikfinityDebug?: boolean }).showTikfinityDebug;
+  }
+  return s;
 }
 
 function loadLegacyQuestions(key: string): Question[] {
@@ -106,7 +147,8 @@ async function fetchSettingsFromServer(username: string): Promise<GameSettings |
     if (!res.ok) return null;
     const data = await res.json() as { settings: GameSettings };
     if (data?.settings && typeof data.settings === 'object') {
-      return { ...DEFAULT_SETTINGS, ...data.settings };
+      const migrated = migrateLegacyTikfinityFlag({ ...data.settings });
+      return { ...DEFAULT_SETTINGS, ...migrated };
     }
     return null;
   } catch {
@@ -317,8 +359,36 @@ export function useGame(username: string) {
   }, [activeBankIds]);
 
   const startGame = useCallback(() => {
-    const shuffled = [...questions].sort(() => Math.random() - 0.5);
-    const selected = shuffled.slice(0, Math.min(settings.totalQuestions, shuffled.length));
+    const activeBanks = questionBanks.filter(b => activeBankIds.includes(b.id));
+    const shouldShuffleQs = settings.shuffleQuestions !== false;
+    const shouldShuffleAns = settings.shuffleAnswers !== false;
+    const shouldInterleave = settings.interleaveBanks !== false && activeBanks.length > 1;
+
+    let pool: Question[];
+    if (shouldInterleave) {
+      // Round-robin draw across banks (shuffled within each), avoiding two same-bank questions adjacent
+      const queues = activeBanks.map(b => shouldShuffleQs ? shuffleArray(b.questions) : [...b.questions]);
+      pool = [];
+      let lastBankIdx = -1;
+      while (queues.some(q => q.length > 0)) {
+        const candidates = queues
+          .map((q, i) => ({ q, i }))
+          .filter(x => x.q.length > 0 && x.i !== lastBankIdx);
+        const choices = candidates.length > 0
+          ? candidates
+          : queues.map((q, i) => ({ q, i })).filter(x => x.q.length > 0);
+        const pick = choices[Math.floor(Math.random() * choices.length)];
+        pool.push(pick.q.shift()!);
+        lastBankIdx = pick.i;
+      }
+    } else {
+      pool = shouldShuffleQs ? shuffleArray(questions) : [...questions];
+    }
+
+    let selected = pool.slice(0, Math.min(settings.totalQuestions, pool.length));
+    if (shouldShuffleAns) {
+      selected = selected.map(shuffleQuestionOptions);
+    }
     setActiveQuestions(selected);
     setCurrentQuestionIndex(0);
     setPlayers(new Map());
@@ -336,7 +406,7 @@ export function useGame(username: string) {
       setScreen('question');
       setQuestionStartTime(Date.now());
     }
-  }, [questions, settings]);
+  }, [questions, questionBanks, activeBankIds, settings]);
 
   // Called when the team-join countdown ends or admin skips it
   const beginQuestions = useCallback(() => {

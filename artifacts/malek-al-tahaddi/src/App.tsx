@@ -532,22 +532,27 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
   );
 }
 
-// ── Read showTikfinityDebug toggle from per-user settings in localStorage ──
-function useShowTikfinityDebug(username: string | undefined): boolean {
-  const [show, setShow] = useState(false);
+// ── Read TikFinity / Webhook visibility toggles from per-user settings in localStorage ──
+function useDebugVisibility(username: string | undefined): { tikfinityBox: boolean; webhookPanel: boolean } {
+  const [state, setState] = useState({ tikfinityBox: false, webhookPanel: false });
   useEffect(() => {
-    if (!username) { setShow(false); return; }
+    if (!username) { setState({ tikfinityBox: false, webhookPanel: false }); return; }
     const key = `mtc-settings-v1:${username}`;
     const read = () => {
       try {
         const raw = localStorage.getItem(key);
         if (raw) {
           const parsed = JSON.parse(raw);
-          setShow(!!parsed?.showTikfinityDebug);
+          // Backward-compat: old single flag still respected if present
+          const legacy = !!parsed?.showTikfinityDebug;
+          setState({
+            tikfinityBox: parsed?.showTikfinityBox !== undefined ? !!parsed.showTikfinityBox : legacy,
+            webhookPanel: parsed?.showWebhookPanel !== undefined ? !!parsed.showWebhookPanel : legacy,
+          });
           return;
         }
       } catch {}
-      setShow(false);
+      setState({ tikfinityBox: false, webhookPanel: false });
     };
     read();
     const onStorage = (e: StorageEvent) => { if (e.key === key) read(); };
@@ -559,13 +564,13 @@ function useShowTikfinityDebug(username: string | undefined): boolean {
       window.removeEventListener('mtc-settings-updated', onCustom);
     };
   }, [username]);
-  return show;
+  return state;
 }
 
 // ── Auth gate — renders LoginScreen or GameApp (keyed by username so it remounts on user switch) ──
 export default function App() {
   const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, exportUserCode, importUsersCode } = useAuth();
-  const showDebug = useShowTikfinityDebug(currentUser?.username);
+  const { tikfinityBox, webhookPanel } = useDebugVisibility(currentUser?.username);
 
   if (!currentUser) {
     return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
@@ -583,8 +588,8 @@ export default function App() {
         exportUsersCode={exportUsersCode}
         exportUserCode={exportUserCode}
       />
-      {showDebug && <TikFinityDebugBox />}
-      {showDebug && <WebhookLivePanel />}
+      {tikfinityBox && <TikFinityDebugBox />}
+      {webhookPanel && <WebhookLivePanel />}
     </>
   );
 }
