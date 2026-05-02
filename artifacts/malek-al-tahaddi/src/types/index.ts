@@ -54,6 +54,7 @@ export interface GameSettings {
   shuffleQuestions?: boolean;
   shuffleAnswers?: boolean;
   interleaveBanks?: boolean;
+  mergeBankIds?: string[];
 }
 
 export interface CompetitionRecord {

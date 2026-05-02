@@ -73,7 +73,10 @@ Backward-compat: the legacy single flag `showTikfinityDebug` is migrated by `mig
 Three settings control the question pool composed by `startGame` in `useGame.ts` (all default `true`):
 - `settings.shuffleQuestions` — randomize the order of questions in the pool.
 - `settings.shuffleAnswers` — randomize the A/B/C/D positions of each question's options. Implemented by `shuffleQuestionOptions`, which shuffles by **original key** (not value) and remaps `correct` via the new index, so duplicate option texts can't drift the correct letter.
-- `settings.interleaveBanks` — when more than one bank is active, draw round-robin across banks (each bank shuffled internally first), preferring a different bank than the previous pick. This prevents adjacent same-category questions (e.g., two "capitals" questions back-to-back).
+- `settings.interleaveBanks` — when more than one bank is selected, draw round-robin across banks (each bank shuffled internally first), preferring a different bank than the previous pick. This prevents adjacent same-category questions (e.g., two "capitals" questions back-to-back).
+- `settings.mergeBankIds: string[]` — explicit subset of banks to use for the merge. Honored **only** when `interleaveBanks` is ON. Empty/missing → falls back to `activeBankIds` (existing behavior). Picked banks NOT in `activeBankIds` are still honored (the picker shows them with a "غير نشطة" tag).
+
+Bank picker UX: When `interleaveBanks` is ON, `SettingsScreen` renders a checkbox-style row per bank (data-testid `button-toggle-merge-bank-<bankId>`) plus a "مسح التحديد" button (`button-clear-merge-banks`). Helper text changes based on selection count (0 → fallback to active, 1 → single bank, 2+ → round-robin merge). Stale IDs (banks deleted but still in `mergeBankIds`) are filtered out both in the UI count and in `startGame`. Empty-pool guard: if the final pool ends up with 0 questions, `startGame` `alert`s the user and does not transition screens.
 
 Toggles in `SettingsScreen` use data-testids `button-toggle-shuffle-questions`, `button-toggle-shuffle-answers`, `button-toggle-interleave-banks`.
 

@@ -395,6 +395,8 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
         settings={settings}
         onSave={setSettings}
         onBack={() => setScreen('home')}
+        questionBanks={questionBanks}
+        activeBankIds={activeBankIds}
       />
     );
   }

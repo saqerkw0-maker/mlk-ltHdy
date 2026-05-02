@@ -359,15 +359,23 @@ export function useGame(username: string) {
   }, [activeBankIds]);
 
   const startGame = useCallback(() => {
-    const activeBanks = questionBanks.filter(b => activeBankIds.includes(b.id));
     const shouldShuffleQs = settings.shuffleQuestions !== false;
     const shouldShuffleAns = settings.shuffleAnswers !== false;
-    const shouldInterleave = settings.interleaveBanks !== false && activeBanks.length > 1;
+    const interleaveOn = settings.interleaveBanks !== false;
+
+    // mergeBankIds is honored ONLY when interleave is ON (no hidden state when toggle is off).
+    // If empty/missing while interleave is on, fall back to all active banks.
+    const explicitMergeIds = interleaveOn
+      ? (settings.mergeBankIds ?? []).filter(id => questionBanks.some(b => b.id === id))
+      : [];
+    const useBankIds = explicitMergeIds.length > 0 ? explicitMergeIds : activeBankIds;
+    const useBanks = questionBanks.filter(b => useBankIds.includes(b.id));
+    const shouldInterleave = interleaveOn && useBanks.length > 1;
 
     let pool: Question[];
     if (shouldInterleave) {
       // Round-robin draw across banks (shuffled within each), avoiding two same-bank questions adjacent
-      const queues = activeBanks.map(b => shouldShuffleQs ? shuffleArray(b.questions) : [...b.questions]);
+      const queues = useBanks.map(b => shouldShuffleQs ? shuffleArray(b.questions) : [...b.questions]);
       pool = [];
       let lastBankIdx = -1;
       while (queues.some(q => q.length > 0)) {
@@ -381,8 +389,18 @@ export function useGame(username: string) {
         pool.push(pick.q.shift()!);
         lastBankIdx = pick.i;
       }
+    } else if (explicitMergeIds.length > 0) {
+      // Interleave is on but only 1 bank chosen — use that bank's questions
+      const merged = useBanks.flatMap(b => b.questions);
+      pool = shouldShuffleQs ? shuffleArray(merged) : merged;
     } else {
       pool = shouldShuffleQs ? shuffleArray(questions) : [...questions];
+    }
+
+    // Empty-pool guard: don't transition if there are no questions to play
+    if (pool.length === 0) {
+      try { window.alert('لا توجد أسئلة في القوائم المختارة. الرجاء اختيار قوائم تحتوي أسئلة أو إضافة أسئلة جديدة.'); } catch {}
+      return;
     }
 
     let selected = pool.slice(0, Math.min(settings.totalQuestions, pool.length));

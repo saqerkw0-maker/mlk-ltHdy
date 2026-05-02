@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2, Copy, Download, Radio, Webhook, Shuffle, Layers } from 'lucide-react';
-import type { GameSettings, SfxEvent } from '../types';
+import type { GameSettings, SfxEvent, QuestionBank } from '../types';
 import { announcePhrase } from '../utils/arabicSpeech';
 import type { VoiceStyle } from '../utils/arabicSpeech';
 
@@ -16,6 +16,8 @@ interface Props {
   settings: GameSettings;
   onSave: (settings: GameSettings) => void;
   onBack: () => void;
+  questionBanks: QuestionBank[];
+  activeBankIds: string[];
 }
 
 /** Compress image data URL to max 512px wide, 80% JPEG quality */
@@ -41,7 +43,7 @@ function compressImage(dataUrl: string): Promise<string> {
 }
 
 
-export function SettingsScreen({ settings, onSave, onBack }: Props) {
+export function SettingsScreen({ settings, onSave, onBack, questionBanks, activeBankIds }: Props) {
   const logoFileRef     = useRef<HTMLInputElement>(null);
   const sfxFileRef      = useRef<HTMLInputElement>(null);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -744,8 +746,77 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
               <span className="text-xs font-bold">{(settings.interleaveBanks ?? true) ? 'مفعّل' : 'معطّل'}</span>
             </button>
 
+            {/* Bank picker — visible whenever interleave is on */}
+            {(settings.interleaveBanks ?? true) && questionBanks.length > 0 && (() => {
+              const rawSelected = settings.mergeBankIds ?? [];
+              // Only count IDs that still match an existing bank
+              const selected = rawSelected.filter(id => questionBanks.some(b => b.id === id));
+              const usingFallback = selected.length === 0;
+              const toggleBank = (id: string) => {
+                const base = rawSelected.filter(x => questionBanks.some(b => b.id === x));
+                const next = base.includes(id)
+                  ? base.filter(x => x !== id)
+                  : [...base, id];
+                handleChange('mergeBankIds', next);
+              };
+              return (
+                <div className="rounded-xl border border-amber-500/30 bg-background/40 p-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-amber-200 font-bold text-xs">اختر القوائم التي تريد دمجها</p>
+                    {selected.length > 0 && (
+                      <button
+                        onClick={() => handleChange('mergeBankIds', [])}
+                        data-testid="button-clear-merge-banks"
+                        className="text-[11px] text-muted-foreground hover:text-amber-200 underline"
+                      >
+                        مسح التحديد
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {questionBanks.map(bank => {
+                      const isSelected = selected.includes(bank.id);
+                      const isActive = activeBankIds.includes(bank.id);
+                      return (
+                        <button
+                          key={bank.id}
+                          onClick={() => toggleBank(bank.id)}
+                          data-testid={`button-toggle-merge-bank-${bank.id}`}
+                          className={`w-full py-2.5 px-3 rounded-lg text-xs flex items-center justify-between gap-2 transition-all duration-150 active:scale-95 ${
+                            isSelected
+                              ? 'bg-amber-600/25 border-2 border-amber-500/70 text-amber-100'
+                              : 'bg-background border border-border text-muted-foreground hover:border-amber-500/40'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <span className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                              isSelected ? 'bg-amber-500 border-amber-500' : 'border-border'
+                            }`}>
+                              {isSelected && <CheckCircle className="w-3 h-3 text-background" />}
+                            </span>
+                            <span className="truncate font-bold">{bank.name}</span>
+                            {!isActive && (
+                              <span className="text-[10px] text-muted-foreground/70">(غير نشطة)</span>
+                            )}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground flex-shrink-0">{bank.questions.length} سؤال</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed px-1">
+                    {usingFallback
+                      ? 'لم تختر قوائم بعد — سيتم استخدام كل القوائم النشطة.'
+                      : selected.length === 1
+                        ? 'اخترت قائمة واحدة فقط — سيستخدم اللعبة أسئلتها وحدها بدون دمج.'
+                        : `سيتم سحب الأسئلة بالتناوب من ${selected.length} قوائم بحيث لا يظهر سؤالان من نفس القائمة متتابعَين.`}
+                  </p>
+                </div>
+              );
+            })()}
+
             <p className="text-[11px] text-muted-foreground leading-relaxed px-1">
-              عند تفعيل خيار "دمج القوائم بالتناوب" مع وجود أكثر من قائمة نشطة، يتم سحب الأسئلة بالتناوب من كل قائمة حتى لا يظهر سؤالان من نفس الفئة متتابعَين.
+              تنطبق هذه الخيارات عند بدء كل مسابقة جديدة.
             </p>
           </div>
         </div>
