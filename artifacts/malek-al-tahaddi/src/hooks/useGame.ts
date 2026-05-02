@@ -29,6 +29,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   logoVisible: true,
   tikfinityWsUrl: '',
   gameMode: 'teams',
+  showTikfinityDebug: false,
 };
 
 function loadPersistedSettings(key: string): GameSettings {
@@ -182,6 +183,7 @@ export function useGame(username: string) {
       if (serverSettings) {
         setSettingsState(serverSettings);
         saveToLS(LS_SETTINGS_KEY, serverSettings);
+        try { window.dispatchEvent(new CustomEvent('mtc-settings-updated')); } catch {}
       }
     });
   }, [username]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,6 +201,7 @@ export function useGame(username: string) {
   const setSettings = useCallback((s: GameSettings) => {
     setSettingsState(s);
     saveToLS(LS_SETTINGS_KEY, s); // LS_SETTINGS_KEY stable per session
+    try { window.dispatchEvent(new CustomEvent('mtc-settings-updated')); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Merge questions from all active banks (preserving order: bank order, then question order)

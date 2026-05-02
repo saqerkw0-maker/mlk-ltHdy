@@ -58,6 +58,10 @@ The server tags each round with a `roundId` (UUID, regenerated on every `/api/re
 - Wired in `App.tsx` alongside `useTikFinity` (WebSocket); both can be active.
 - On game start the parent `await`s `/api/reset` and stores the returned `roundId`; on each new question it `await`s `/api/webhook/question` and stores the new `roundId`. Forwarding is paused (set `null`) during these transitions so stale snapshots can't leak across rounds.
 
+## TikFinity debug overlays visibility
+
+`TikFinityDebugBox` (bottom-left WebSocket connection status) and `WebhookLivePanel` (bottom-right webhook activity) are hidden by default. They render only when `settings.showTikfinityDebug` is `true`, controlled by a toggle in `SettingsScreen` (data-testid `button-toggle-tikfinity-debug`). Visibility is bridged from `GameApp` (which owns `settings`) up to `App` via the `useShowTikfinityDebug(username)` hook in `App.tsx`, which reads `localStorage` key `mtc-settings-v1:<username>` and listens for both the `storage` event and the `mtc-settings-updated` window CustomEvent. `useGame` dispatches `mtc-settings-updated` from both `setSettings` and the server-hydration path so App stays in sync.
+
 ## Group-turn (دوري التناوب) reveal semantics
 
 In `useGame.ts`/`QuestionScreen.tsx`, `manualCorrectAnswer` represents the **team's selection** (what the host tapped on their behalf), NOT the actual correct answer. The UI always paints `question.correct` green; if the team's selection differs, that option is painted red. Team `+1` and individual player scores are awarded only when the selection matches `question.correct`. Score recalculation in `revealWithManualAnswer` is guarded by `scoresCalcIndexRef` so a near-simultaneous timer expiry + host tap can't double-score.

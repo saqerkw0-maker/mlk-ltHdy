@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2, Copy, Download } from 'lucide-react';
+import { ArrowRight, Volume2, VolumeX, Clock, Hash, Trophy, Users, ImageIcon, Eye, EyeOff, CheckCircle, Gamepad2, MessageSquare, Play, Trash2, Upload, ChevronDown, ChevronUp, Music2, Mic2, Copy, Download, Radio } from 'lucide-react';
 import type { GameSettings, SfxEvent } from '../types';
 import { announcePhrase } from '../utils/arabicSpeech';
 import type { VoiceStyle } from '../utils/arabicSpeech';
@@ -688,6 +688,34 @@ export function SettingsScreen({ settings, onSave, onBack }: Props) {
           className="hidden"
           onChange={handleSfxFile}
         />
+
+        {/* ── TikFinity debug panels visibility toggle ── */}
+        <div className="card-glow rounded-2xl overflow-hidden border border-purple-500/20">
+          <div className="flex items-center gap-3 p-4">
+            <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center flex-shrink-0">
+              <Radio className="w-5 h-5 text-purple-300" />
+            </div>
+            <div className="flex-1">
+              <p className="text-white font-black text-sm">إظهار شاشات تتبع TikFinity</p>
+              <p className="text-muted-foreground text-xs">يعرض مربعات حالة الاتصال والإجابات الواردة على الشاشة</p>
+            </div>
+          </div>
+
+          <div className="px-4 pb-4 border-t border-border/40 pt-4">
+            <button
+              onClick={() => handleChange('showTikfinityDebug', !settings.showTikfinityDebug)}
+              data-testid="button-toggle-tikfinity-debug"
+              className={`w-full py-4 rounded-xl font-black text-lg flex items-center justify-center gap-3 transition-all duration-200 active:scale-95 ${
+                settings.showTikfinityDebug
+                  ? 'bg-purple-600/20 border-2 border-purple-500 text-purple-200'
+                  : 'bg-background border border-border text-muted-foreground'
+              }`}
+            >
+              <Radio className="w-5 h-5" />
+              {settings.showTikfinityDebug ? 'الشاشات ظاهرة' : 'الشاشات مخفيّة'}
+            </button>
+          </div>
+        </div>
 
         {/* ── Transfer settings between devices ── */}
         <div className="card-glow rounded-2xl overflow-hidden border border-emerald-500/20">

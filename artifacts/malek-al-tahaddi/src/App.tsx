@@ -532,18 +532,43 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
   );
 }
 
+// ── Read showTikfinityDebug toggle from per-user settings in localStorage ──
+function useShowTikfinityDebug(username: string | undefined): boolean {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!username) { setShow(false); return; }
+    const key = `mtc-settings-v1:${username}`;
+    const read = () => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setShow(!!parsed?.showTikfinityDebug);
+          return;
+        }
+      } catch {}
+      setShow(false);
+    };
+    read();
+    const onStorage = (e: StorageEvent) => { if (e.key === key) read(); };
+    const onCustom = () => read();
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('mtc-settings-updated', onCustom);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('mtc-settings-updated', onCustom);
+    };
+  }, [username]);
+  return show;
+}
+
 // ── Auth gate — renders LoginScreen or GameApp (keyed by username so it remounts on user switch) ──
 export default function App() {
   const { currentUser, login, logout, addUser, removeUser, allUsers, exportUsersCode, exportUserCode, importUsersCode } = useAuth();
+  const showDebug = useShowTikfinityDebug(currentUser?.username);
 
   if (!currentUser) {
-    return (
-      <>
-        <LoginScreen onLogin={login} onImportCode={importUsersCode} />
-        <TikFinityDebugBox />
-        <WebhookLivePanel />
-      </>
-    );
+    return <LoginScreen onLogin={login} onImportCode={importUsersCode} />;
   }
 
   return (
@@ -558,8 +583,8 @@ export default function App() {
         exportUsersCode={exportUsersCode}
         exportUserCode={exportUserCode}
       />
-      <TikFinityDebugBox />
-      <WebhookLivePanel />
+      {showDebug && <TikFinityDebugBox />}
+      {showDebug && <WebhookLivePanel />}
     </>
   );
 }

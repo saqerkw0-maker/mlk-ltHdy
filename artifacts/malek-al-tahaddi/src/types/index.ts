@@ -49,6 +49,7 @@ export interface GameSettings {
   logoVisible: boolean;
   tikfinityWsUrl: string;
   gameMode: 'teams' | 'followers' | 'group-turn';
+  showTikfinityDebug?: boolean;
 }
 
 export interface CompetitionRecord {
