@@ -299,6 +299,21 @@ export function QuestionScreen({
             </div>
           )}
 
+          {/* Question audio */}
+          {question.audioUrl && (
+            <div className="rounded-2xl border-2 border-white/10 bg-black/30 shadow-lg px-3 py-2 flex-shrink-0">
+              <audio
+                key={question.id}
+                src={question.audioUrl}
+                controls
+                preload="auto"
+                autoPlay
+                className="w-full h-10"
+                onError={e => { (e.target as HTMLAudioElement).parentElement!.style.display = 'none'; }}
+              />
+            </div>
+          )}
+
           {/* Question text — fills available space */}
           <div className="card-glow rounded-2xl p-3 md:p-4 flex-1 min-h-[64px] flex items-center justify-center">
             <p className="text-white text-base md:text-xl font-black text-center leading-relaxed">{question.text}</p>

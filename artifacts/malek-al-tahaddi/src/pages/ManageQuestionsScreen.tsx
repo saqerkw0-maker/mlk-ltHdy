@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import {
   ArrowRight, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp,
   ImageIcon, Link, CheckCircle, BookOpen, Star, Copy, Pencil,
-  List, ChevronRight, AlertTriangle, ToggleLeft, ToggleRight
+  List, ChevronRight, AlertTriangle, ToggleLeft, ToggleRight, Music
 } from 'lucide-react';
 import type { Question, QuestionBank } from '../types';
 
@@ -23,12 +23,13 @@ interface Props {
 }
 
 type CorrectKey = 'A' | 'B' | 'C' | 'D';
-const EMPTY_FORM: { text: string; options: Record<CorrectKey, string>; correct: CorrectKey; category: string; imageUrl: string } = {
+const EMPTY_FORM: { text: string; options: Record<CorrectKey, string>; correct: CorrectKey; category: string; imageUrl: string; audioUrl: string } = {
   text: '',
   options: { A: '', B: '', C: '', D: '' },
   correct: 'A',
   category: '',
-  imageUrl: ''
+  imageUrl: '',
+  audioUrl: ''
 };
 
 type View = 'bank-list' | 'bank-detail';
@@ -50,6 +51,10 @@ export function ManageQuestionsScreen({
   const [imageMode, setImageMode] = useState<'url' | 'upload'>('url');
   const [imageSuccess, setImageSuccess] = useState(false);
   const imageFileRef = useRef<HTMLInputElement>(null);
+  const [audioMode, setAudioMode] = useState<'url' | 'upload'>('url');
+  const [audioSuccess, setAudioSuccess] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const audioFileRef = useRef<HTMLInputElement>(null);
 
   const [showAddBank, setShowAddBank] = useState(false);
   const [newBankName, setNewBankName] = useState('');
@@ -81,7 +86,7 @@ export function ManageQuestionsScreen({
   }
 
   function handleEdit(q: Question) {
-    setForm({ text: q.text, options: { ...q.options }, correct: q.correct, category: q.category ?? '', imageUrl: q.imageUrl ?? '' });
+    setForm({ text: q.text, options: { ...q.options }, correct: q.correct, category: q.category ?? '', imageUrl: q.imageUrl ?? '', audioUrl: q.audioUrl ?? '' });
     setEditingId(q.id);
     setShowAddForm(false);
   }
@@ -101,6 +106,28 @@ export function ManageQuestionsScreen({
       setImageSuccess(true);
       setTimeout(() => setImageSuccess(false), 3000);
       if (imageFileRef.current) imageFileRef.current.value = '';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleAudioFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    // Server caps JSON body at 5MB; base64 inflates ~33%, so cap raw audio at ~3.5MB.
+    const MAX_BYTES = 3.5 * 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      setAudioError('الملف كبير جداً (الحد الأقصى 3.5 ميجا). استخدم رابطاً خارجياً للملفات الأكبر.');
+      setTimeout(() => setAudioError(null), 5000);
+      if (audioFileRef.current) audioFileRef.current.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = ev => {
+      setForm(f => ({ ...f, audioUrl: ev.target?.result as string }));
+      setAudioSuccess(true);
+      setAudioError(null);
+      setTimeout(() => setAudioSuccess(false), 3000);
+      if (audioFileRef.current) audioFileRef.current.value = '';
     };
     reader.readAsDataURL(file);
   }
@@ -187,6 +214,47 @@ export function ManageQuestionsScreen({
         )}
         {form.imageUrl && (
           <button onClick={() => setForm(f => ({ ...f, imageUrl: '' }))} className="text-red-400 text-xs font-bold text-right">حذف الصورة</button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label className="text-muted-foreground text-xs font-bold flex items-center gap-1">
+          <Music className="w-3 h-3" /> مقطع صوتي MP3 (اختياري)
+        </label>
+        {audioSuccess && (
+          <div className="flex items-center gap-2 bg-emerald-500/20 border border-emerald-500/40 rounded-xl px-3 py-2.5">
+            <CheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <p className="text-emerald-300 font-bold text-sm">تم رفع المقطع الصوتي بنجاح!</p>
+          </div>
+        )}
+        {audioError && (
+          <div className="flex items-center gap-2 bg-red-500/20 border border-red-500/40 rounded-xl px-3 py-2.5">
+            <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+            <p className="text-red-300 font-bold text-sm">{audioError}</p>
+          </div>
+        )}
+        {form.audioUrl && (
+          <div className="rounded-xl border-2 border-emerald-500/40 bg-black/20 px-3 py-2">
+            <audio src={form.audioUrl} controls preload="metadata" className="w-full h-10" />
+          </div>
+        )}
+        <div className="flex gap-2">
+          <button onClick={() => setAudioMode('url')} className={`flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 border transition-all ${audioMode === 'url' ? 'border-blue-500 bg-blue-600/20 text-blue-300' : 'border-border bg-card text-muted-foreground'}`}>
+            <Link className="w-3 h-3" /> رابط
+          </button>
+          <button onClick={() => { setAudioMode('upload'); audioFileRef.current?.click(); }} className={`flex-1 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 border transition-all ${audioMode === 'upload' ? 'border-blue-500 bg-blue-600/20 text-blue-300' : 'border-border bg-card text-muted-foreground'}`}>
+            <Music className="w-3 h-3" /> رفع MP3
+          </button>
+        </div>
+        <input ref={audioFileRef} type="file" accept="audio/mpeg,audio/mp3,audio/*" className="hidden" onChange={handleAudioFile} />
+        {audioMode === 'url' && (
+          <input type="url" value={form.audioUrl.startsWith('data:') ? '' : form.audioUrl}
+            onChange={e => setForm(f => ({ ...f, audioUrl: e.target.value }))}
+            className="w-full bg-background border border-input rounded-xl px-3 py-2 text-white text-sm font-bold text-left focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="https://example.com/audio.mp3" dir="ltr" />
+        )}
+        {form.audioUrl && (
+          <button onClick={() => setForm(f => ({ ...f, audioUrl: '' }))} className="text-red-400 text-xs font-bold text-right">حذف المقطع الصوتي</button>
         )}
       </div>
 
@@ -488,6 +556,7 @@ export function ManageQuestionsScreen({
                     )}
                     <p className="text-white font-bold text-sm flex-1 text-right">{q.text}</p>
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {q.audioUrl && <Music className="w-3.5 h-3.5 text-emerald-400" />}
                       {q.category && <span className="text-xs text-muted-foreground bg-card px-1.5 py-0.5 rounded">{q.category}</span>}
                       {expandedId === q.id ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
                     </div>
@@ -499,6 +568,11 @@ export function ManageQuestionsScreen({
                         <div className="rounded-xl overflow-hidden border border-border">
                           <img src={q.imageUrl} alt="question" className="w-full max-h-40 object-contain bg-black/20"
                             onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }} />
+                        </div>
+                      )}
+                      {q.audioUrl && (
+                        <div className="rounded-xl border border-border bg-black/20 px-2 py-1.5">
+                          <audio src={q.audioUrl} controls preload="metadata" className="w-full h-9" />
                         </div>
                       )}
                       {(['A', 'B', 'C', 'D'] as const).map(k => (

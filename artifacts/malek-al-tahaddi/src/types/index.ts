@@ -10,6 +10,7 @@ export interface Question {
   correct: 'A' | 'B' | 'C' | 'D';
   category?: string;
   imageUrl?: string;
+  audioUrl?: string;
 }
 
 export interface QuestionBank {
