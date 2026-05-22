@@ -291,10 +291,10 @@ export function QuestionScreen({
             </div>
           </div>
 
-          {/* Question image */}
+          {/* Question image — takes remaining space, fully visible (object-contain) */}
           {question.imageUrl && (
-            <div className="rounded-2xl overflow-hidden border-2 border-white/10 bg-black/30 shadow-lg flex-shrink min-h-0">
-              <img src={question.imageUrl} alt="question" className="w-full max-h-40 md:max-h-56 object-contain"
+            <div className="rounded-2xl overflow-hidden border-2 border-white/10 bg-black/30 shadow-lg flex-1 min-h-0 flex items-center justify-center">
+              <img src={question.imageUrl} alt="question" className="max-w-full max-h-full object-contain"
                 onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }} />
             </div>
           )}
@@ -314,10 +314,15 @@ export function QuestionScreen({
             </div>
           )}
 
-          {/* Question text — fills available space */}
-          <div className="card-glow rounded-2xl p-3 md:p-4 flex-1 min-h-[64px] flex items-center justify-center">
-            <p className="text-white text-base md:text-xl font-black text-center leading-relaxed">{question.text}</p>
-          </div>
+          {/* Question text — sized to content (no forced flex-1) */}
+          {question.text && question.text.trim() && (
+            <div className="card-glow rounded-2xl p-3 md:p-4 flex-shrink-0 flex items-center justify-center">
+              <p className="text-white text-base md:text-xl font-black text-center leading-relaxed">{question.text}</p>
+            </div>
+          )}
+
+          {/* Spacer pushes options to the bottom only when nothing else is filling */}
+          {!question.imageUrl && <div className="flex-1 min-h-0" />}
 
           {/* Result banner — non-group-turn */}
           {showResult && !isGroupTurn && localAnswered !== null && (

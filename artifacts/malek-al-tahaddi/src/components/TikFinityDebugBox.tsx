@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { DraggablePanel } from './DraggablePanel';
 
 const WS_URL = 'wss://api.tikfinity.zerody.one/ws';
 const MAX_LINES = 8;
 
-export function TikFinityDebugBox() {
+interface Props {
+  onClose?: () => void;
+}
+
+export function TikFinityDebugBox({ onClose }: Props) {
   const [status, setStatus] = useState<string>('جارٍ الاتصال...');
   const [statusColor, setStatusColor] = useState<string>('#facc15');
   const [lines, setLines] = useState<string[]>([]);
@@ -59,55 +64,43 @@ export function TikFinityDebugBox() {
     };
   }, []);
 
-  return (
+  const header = (
     <div
-      dir="ltr"
-      style={{
-        position: 'fixed',
-        bottom: 8,
-        left: 8,
-        zIndex: 9999,
-        background: 'rgba(0,0,0,0.85)',
-        color: '#ffffff',
-        fontFamily: 'monospace',
-        fontSize: 11,
-        padding: '6px 8px',
-        borderRadius: 6,
-        maxWidth: 360,
-        maxHeight: collapsed ? 28 : 220,
-        overflow: 'hidden',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-        border: '1px solid rgba(255,255,255,0.15)',
-        pointerEvents: 'auto',
-      }}
+      data-no-drag
+      onClick={() => setCollapsed(c => !c)}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer', userSelect: 'none' }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-        onClick={() => setCollapsed((c) => !c)}
-      >
-        <span>
-          <span
-            style={{
-              display: 'inline-block',
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: statusColor,
-              marginRight: 6,
-              verticalAlign: 'middle',
-            }}
-          />
-          TikFinity: {status}
-        </span>
-        <span style={{ opacity: 0.7 }}>{collapsed ? '▲' : '▼'}</span>
-      </div>
+      <span>
+        <span
+          style={{
+            display: 'inline-block',
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            background: statusColor,
+            marginRight: 6,
+            verticalAlign: 'middle',
+          }}
+        />
+        TikFinity: {status}
+      </span>
+      <span style={{ opacity: 0.7 }}>{collapsed ? '▲' : '▼'}</span>
+    </div>
+  );
+
+  return (
+    <DraggablePanel
+      storageKey="mtc-tikfinity-box-pos"
+      defaultPosition={{ bottom: 8, left: 8 }}
+      width={360}
+      onClose={onClose}
+      closeTitle="إيقاف اللوحة"
+      header={header}
+      dir="ltr"
+      collapsed={collapsed}
+      collapsedHeight={40}
+      expandedMaxHeight={240}
+    >
       {!collapsed && (
         <div
           style={{
@@ -130,6 +123,6 @@ export function TikFinityDebugBox() {
           )}
         </div>
       )}
-    </div>
+    </DraggablePanel>
   );
 }

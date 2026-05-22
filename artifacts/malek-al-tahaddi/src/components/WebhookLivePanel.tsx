@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DraggablePanel } from './DraggablePanel';
 
 interface PlayerEntry {
   score: number;
@@ -12,7 +13,11 @@ interface LiveData {
   answeredCount?: number;
 }
 
-export function WebhookLivePanel() {
+interface Props {
+  onClose?: () => void;
+}
+
+export function WebhookLivePanel({ onClose }: Props) {
   const [data, setData] = useState<LiveData | null>(null);
   const [collapsed, setCollapsed] = useState(true);
   const [error, setError] = useState<string>('');
@@ -46,54 +51,43 @@ export function WebhookLivePanel() {
     ? Object.entries(data.players).sort((a, b) => b[1].score - a[1].score)
     : [];
 
-  return (
+  const header = (
     <div
-      dir="rtl"
-      style={{
-        position: 'fixed',
-        bottom: 8,
-        right: 8,
-        zIndex: 9999,
-        background: 'rgba(0,0,0,0.85)',
-        color: '#ffffff',
-        fontFamily: 'monospace',
-        fontSize: 11,
-        padding: '6px 8px',
-        borderRadius: 6,
-        maxWidth: 320,
-        maxHeight: collapsed ? 28 : 320,
-        overflow: 'hidden',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
-        border: '1px solid rgba(255,255,255,0.15)',
-      }}
+      data-no-drag
+      onClick={() => setCollapsed(c => !c)}
+      style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer', userSelect: 'none' }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-        onClick={() => setCollapsed((c) => !c)}
-      >
-        <span>
-          <span
-            style={{
-              display: 'inline-block',
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: error ? '#ef4444' : data ? '#22c55e' : '#facc15',
-              marginLeft: 6,
-              verticalAlign: 'middle',
-            }}
-          />
-          Webhook Live ({playersList.length})
-        </span>
-        <span style={{ opacity: 0.7 }}>{collapsed ? '▲' : '▼'}</span>
-      </div>
+      <span>
+        <span
+          style={{
+            display: 'inline-block',
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            background: error ? '#ef4444' : data ? '#22c55e' : '#facc15',
+            marginLeft: 6,
+            verticalAlign: 'middle',
+          }}
+        />
+        Webhook Live ({playersList.length})
+      </span>
+      <span style={{ opacity: 0.7 }}>{collapsed ? '▲' : '▼'}</span>
+    </div>
+  );
+
+  return (
+    <DraggablePanel
+      storageKey="mtc-webhook-panel-pos"
+      defaultPosition={{ bottom: 8, right: 8 }}
+      width={320}
+      onClose={onClose}
+      closeTitle="إيقاف اللوحة"
+      header={header}
+      dir="rtl"
+      collapsed={collapsed}
+      collapsedHeight={40}
+      expandedMaxHeight={340}
+    >
       {!collapsed && (
         <div style={{ marginTop: 6, maxHeight: 280, overflowY: 'auto' }}>
           {error && (
@@ -152,6 +146,6 @@ export function WebhookLivePanel() {
           )}
         </div>
       )}
-    </div>
+    </DraggablePanel>
   );
 }

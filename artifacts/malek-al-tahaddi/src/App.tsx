@@ -533,6 +533,17 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
 }
 
 // ── Read TikFinity / Webhook visibility toggles from per-user settings in localStorage ──
+function updateDebugFlag(username: string, flag: 'showTikfinityBox' | 'showWebhookPanel', value: boolean) {
+  const key = `mtc-settings-v1:${username}`;
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : {};
+    parsed[flag] = value;
+    localStorage.setItem(key, JSON.stringify(parsed));
+    window.dispatchEvent(new CustomEvent('mtc-settings-updated'));
+  } catch {}
+}
+
 function useDebugVisibility(username: string | undefined): { tikfinityBox: boolean; webhookPanel: boolean } {
   const [state, setState] = useState({ tikfinityBox: false, webhookPanel: false });
   useEffect(() => {
@@ -588,8 +599,12 @@ export default function App() {
         exportUsersCode={exportUsersCode}
         exportUserCode={exportUserCode}
       />
-      {tikfinityBox && <TikFinityDebugBox />}
-      {webhookPanel && <WebhookLivePanel />}
+      {tikfinityBox && (
+        <TikFinityDebugBox onClose={() => updateDebugFlag(currentUser.username, 'showTikfinityBox', false)} />
+      )}
+      {webhookPanel && (
+        <WebhookLivePanel onClose={() => updateDebugFlag(currentUser.username, 'showWebhookPanel', false)} />
+      )}
     </>
   );
 }
