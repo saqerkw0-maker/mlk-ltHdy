@@ -492,8 +492,6 @@ function GameApp({ currentUser, onLogout, addUser, removeUser, allUsers, exportU
           onReveal={revealAnswer}
           onNextDirect={nextQuestion}
           onAdminSelectAnswer={revealWithManualAnswer}
-          onSimulateFake={simulateFakeAnswer}
-          onSimulateMultiple={simulateMultipleFakeAnswers}
           onSubmitAnswer={(playerName, answer) =>
             submitAnswer({
               playerName,

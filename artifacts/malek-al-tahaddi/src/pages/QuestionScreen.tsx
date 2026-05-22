@@ -20,8 +20,6 @@ interface Props {
   onReveal: () => void;
   onNextDirect: () => void;
   onAdminSelectAnswer: (answer: string) => void;
-  onSimulateFake: () => void;
-  onSimulateMultiple: () => void;
   onSubmitAnswer: (playerName: string, answer: 'A' | 'B' | 'C' | 'D') => void;
 }
 
@@ -37,7 +35,7 @@ const OPTION_COLORS = {
 export function QuestionScreen({
   question, questionIndex, totalQuestions, players, answers,
   showingResult, manualCorrectAnswer, groupTurnTeamWins, questionStartTime, settings, floatingAnswers, activeTurnTeam,
-  onReveal, onNextDirect, onAdminSelectAnswer, onSimulateFake, onSimulateMultiple, onSubmitAnswer,
+  onReveal, onNextDirect, onAdminSelectAnswer, onSubmitAnswer,
 }: Props) {
   const { play } = useSound(settings);
   const [timeLeft, setTimeLeft] = useState(settings.questionDuration);
@@ -226,13 +224,13 @@ export function QuestionScreen({
   );
 
   return (
-    <div className="min-h-screen bg-electric flex flex-col relative overflow-hidden">
+    <div className="h-[100dvh] bg-electric flex flex-col relative overflow-hidden">
 
       {/* ── Desktop: 2-column; Mobile: single column ── */}
-      <div className="w-full max-w-6xl mx-auto flex flex-col md:flex-row gap-4 md:gap-6 p-4 md:p-6 relative z-10 md:items-start">
+      <div className="w-full max-w-6xl mx-auto flex flex-col md:flex-row gap-3 md:gap-4 p-3 md:p-4 relative z-10 md:items-stretch flex-1 min-h-0">
 
         {/* ── MAIN COLUMN ── */}
-        <div className="flex-1 flex flex-col gap-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 md:gap-2.5">
 
           {/* Row 1: Logo + Counter + Timer */}
           <div className="flex items-center justify-between pt-2">
@@ -295,36 +293,33 @@ export function QuestionScreen({
 
           {/* Question image */}
           {question.imageUrl && (
-            <div className="rounded-2xl overflow-hidden border-2 border-white/10 bg-black/30 shadow-lg">
-              <img src={question.imageUrl} alt="question" className="w-full max-h-72 object-contain"
+            <div className="rounded-2xl overflow-hidden border-2 border-white/10 bg-black/30 shadow-lg flex-shrink min-h-0">
+              <img src={question.imageUrl} alt="question" className="w-full max-h-40 md:max-h-56 object-contain"
                 onError={e => { (e.target as HTMLImageElement).parentElement!.style.display = 'none'; }} />
             </div>
           )}
 
-          {/* Question text */}
-          <div className="card-glow rounded-2xl p-5 min-h-[90px] flex items-center justify-center">
-            <p className="text-white text-xl font-black text-center leading-relaxed">{question.text}</p>
+          {/* Question text — fills available space */}
+          <div className="card-glow rounded-2xl p-3 md:p-4 flex-1 min-h-[64px] flex items-center justify-center">
+            <p className="text-white text-base md:text-xl font-black text-center leading-relaxed">{question.text}</p>
           </div>
 
           {/* Result banner — non-group-turn */}
           {showResult && !isGroupTurn && localAnswered !== null && (
-            <div className={`rounded-2xl p-4 flex items-center gap-3 border-2 ${
+            <div className={`rounded-xl px-3 py-2 flex items-center gap-2 border-2 ${
               hostIsCorrect ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-red-500/15 border-red-500/50'
             }`}>
               {hostIsCorrect
-                ? <CheckCircle className="w-7 h-7 text-emerald-400 flex-shrink-0" />
-                : <XCircle className="w-7 h-7 text-red-400 flex-shrink-0" />
+                ? <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                : <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
               }
               <div className="flex-1 min-w-0">
                 {hostIsCorrect ? (
-                  <p className="text-emerald-300 font-black text-base">إجابة صحيحة! +1 نقطة 🎉</p>
+                  <p className="text-emerald-300 font-black text-sm">إجابة صحيحة! +1 نقطة 🎉</p>
                 ) : (
-                  <>
-                    <p className="text-red-300 font-black text-base">إجابة خاطئة!</p>
-                    <p className="text-white text-sm font-bold mt-0.5">
-                      الصواب: <span className="text-emerald-300">{question.correct} — {question.options[question.correct]}</span>
-                    </p>
-                  </>
+                  <p className="text-red-300 font-black text-sm">
+                    إجابة خاطئة — الصواب: <span className="text-emerald-300">{question.correct}</span>
+                  </p>
                 )}
               </div>
             </div>
@@ -332,25 +327,20 @@ export function QuestionScreen({
 
           {/* Group-turn result banner */}
           {showResult && isGroupTurn && teamSelection && (
-            <div className={`rounded-2xl p-4 flex items-center gap-3 border-2 ${
+            <div className={`rounded-xl px-3 py-2 flex items-center gap-2 border-2 ${
               teamWasCorrect ? 'bg-emerald-500/15 border-emerald-500/50' : 'bg-red-500/15 border-red-500/50'
             }`}>
               {teamWasCorrect
-                ? <CheckCircle className="w-7 h-7 text-emerald-400 flex-shrink-0" />
-                : <XCircle className="w-7 h-7 text-red-400 flex-shrink-0" />
+                ? <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+                : <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
               }
               <div className="flex-1 min-w-0">
                 {teamWasCorrect ? (
-                  <p className="text-emerald-300 font-black text-base">
-                    إجابة صحيحة! +1 لـ <span className="text-white">{turnTeamName}</span>
-                  </p>
+                  <p className="text-emerald-300 font-black text-sm">إجابة صحيحة! +1 لـ <span className="text-white">{turnTeamName}</span></p>
                 ) : (
-                  <>
-                    <p className="text-red-300 font-black text-base">إجابة خاطئة!</p>
-                    <p className="text-white text-sm font-bold mt-0.5">
-                      الصواب: <span className="text-emerald-300">{question.correct} — {question.options[question.correct]}</span>
-                    </p>
-                  </>
+                  <p className="text-red-300 font-black text-sm">
+                    إجابة خاطئة — الصواب: <span className="text-emerald-300">{question.correct}</span>
+                  </p>
                 )}
               </div>
             </div>
@@ -374,35 +364,21 @@ export function QuestionScreen({
             ))}
           </div>
 
-          {/* Controls before reveal */}
-          {!showResult && (
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابة وهمية</button>
-              <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold hover:border-blue-500/50 active:scale-95">إجابات متعددة</button>
-            </div>
-          )}
-
           {/* Controls after reveal */}
           {showResult && (
-            <div className="flex flex-col gap-2 mt-1">
-              <div className="grid grid-cols-2 gap-2">
-                <button onClick={onSimulateFake} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابة وهمية</button>
-                <button onClick={onSimulateMultiple} className="py-3 rounded-xl bg-card border border-border text-muted-foreground text-xs font-bold active:scale-95">إجابات متعددة</button>
-              </div>
-              <button
-                onClick={onNextDirect}
-                data-testid="button-next-question"
-                className="w-full py-5 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white text-xl font-black flex items-center justify-center gap-3 active:scale-[0.97] shadow-lg pulse-blue"
-              >
-                <ArrowLeft className="w-6 h-6" />
-                {nextBtnText}
-              </button>
-            </div>
+            <button
+              onClick={onNextDirect}
+              data-testid="button-next-question"
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-blue-500 text-white text-lg font-black flex items-center justify-center gap-3 active:scale-[0.97] shadow-lg pulse-blue mt-1"
+            >
+              <ArrowLeft className="w-5 h-5" />
+              {nextBtnText}
+            </button>
           )}
         </div>
 
         {/* ── DESKTOP SIDEBAR ── */}
-        <div className="hidden md:flex md:flex-col gap-4 w-72 xl:w-80 self-start sticky top-6">
+        <div className="hidden md:flex md:flex-col gap-3 w-64 xl:w-72 min-h-0 overflow-y-auto">
 
           {/* Scoreboard */}
           <ScoreboardBlock />

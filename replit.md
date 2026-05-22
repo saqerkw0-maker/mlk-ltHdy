@@ -42,6 +42,16 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
   - مؤثرات صوتية عبر Web Audio API
   - جاهز للربط مع TikTok Live API أو TikFinity Webhook
 
+## Cross-device sync (settings + question banks)
+
+`artifacts/api-server` persists per-user state in JSON files under `artifacts/api-server/data/`:
+- `user-settings.json` — game settings (see `routes/settings.ts`).
+- `user-questions.json` — question banks + active selection (see `routes/questions.ts`). Endpoints:
+  - `GET  /api/questions/:username` → `{ data: { banks, activeBankIds } }` (404 if none yet)
+  - `PUT  /api/questions/:username` body `{ data: { banks, activeBankIds } }`
+
+`useGame.ts` hydration: on mount it `fetch`es both settings and banks; server wins over localStorage. A `banksHydratedRef` guard prevents the local default bank from overwriting server data during the brief pre-hydration window. After hydration, bank changes are debounced and pushed (800ms) — the same shape used for settings (500ms). localStorage remains the offline fallback. Payload size is bounded by the server's `5mb` JSON limit (`app.ts`), which fits the base64 images that questions can carry.
+
 ## Webhook ↔ Game Bridge
 
 `artifacts/api-server` exposes:

@@ -168,6 +168,42 @@ async function pushSettingsToServer(username: string, settings: GameSettings): P
   }
 }
 
+async function fetchBanksFromServer(
+  username: string,
+): Promise<{ banks: QuestionBank[]; activeBankIds: string[] } | null> {
+  try {
+    const res = await fetch(`/api/questions/${encodeURIComponent(username.toLowerCase())}`);
+    if (!res.ok) return null;
+    const json = await res.json() as { data?: { banks?: QuestionBank[]; activeBankIds?: string[] } };
+    const d = json?.data;
+    if (!d || !Array.isArray(d.banks) || d.banks.length === 0) return null;
+    const banks = d.banks;
+    let activeBankIds = Array.isArray(d.activeBankIds)
+      ? d.activeBankIds.filter(id => banks.some(b => b.id === id))
+      : [];
+    if (activeBankIds.length === 0) activeBankIds = [banks[0].id];
+    return { banks, activeBankIds };
+  } catch {
+    return null;
+  }
+}
+
+async function pushBanksToServer(
+  username: string,
+  banks: QuestionBank[],
+  activeBankIds: string[],
+): Promise<void> {
+  try {
+    await fetch(`/api/questions/${encodeURIComponent(username.toLowerCase())}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: { banks, activeBankIds } }),
+    });
+  } catch {
+    // silently ignore — localStorage is the fallback
+  }
+}
+
 export function useGame(username: string) {
   const LS_SETTINGS_KEY = `mtc-settings-v1:${username}`;
   const LS_BANKS_KEY = `mtc-banks-v1:${username}`;
@@ -230,6 +266,22 @@ export function useGame(username: string) {
     });
   }, [username]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // On mount: pull question banks from server — server wins over localStorage.
+  // Guard pushes until hydration finishes so we don't overwrite server data with
+  // a stale local default during the brief window before the GET resolves.
+  const banksHydratedRef = useRef(false);
+  useEffect(() => {
+    fetchBanksFromServer(username).then(remote => {
+      if (remote) {
+        setQuestionBanksState(remote.banks);
+        setActiveBankIdsState(remote.activeBankIds);
+        saveBanks(LS_BANKS_KEY, remote.banks);
+        try { localStorage.setItem(LS_ACTIVE_BANKS_KEY, JSON.stringify(remote.activeBankIds)); } catch {}
+      }
+      banksHydratedRef.current = true;
+    });
+  }, [username]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Debounced push to server whenever settings change (500ms delay)
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -239,6 +291,17 @@ export function useGame(username: string) {
     }, 500);
     return () => { if (syncTimerRef.current) clearTimeout(syncTimerRef.current); };
   }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Debounced push of question banks + active selection to server (800ms delay)
+  const banksSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!banksHydratedRef.current) return;
+    if (banksSyncTimerRef.current) clearTimeout(banksSyncTimerRef.current);
+    banksSyncTimerRef.current = setTimeout(() => {
+      pushBanksToServer(username, questionBanks, activeBankIds);
+    }, 800);
+    return () => { if (banksSyncTimerRef.current) clearTimeout(banksSyncTimerRef.current); };
+  }, [questionBanks, activeBankIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setSettings = useCallback((s: GameSettings) => {
     setSettingsState(s);
